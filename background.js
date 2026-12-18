@@ -92,8 +92,8 @@ async function openOffscreen(images, isSelection) {
   if (!await chrome.offscreen.hasDocument()) {
     await chrome.offscreen.createDocument({
       url: "offscreen.html",
-      reasons: ["DOM_PARSER"],
-      justification: "Generate export"
+      reasons: ["BLOBS"],
+      justification: "Convert user-requested screenshot captures into downloadable PDF or image files using local Blob and canvas APIs."
     });
   }
 
