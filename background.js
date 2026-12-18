@@ -75,6 +75,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
       sendResponse({ ok: true, downloadId });
+      chrome.runtime.sendMessage({ type: "DOWNLOAD_COMPLETE" }).catch(() => {});
     });
     return true;
   }
