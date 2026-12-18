@@ -1,7 +1,21 @@
-const { jsPDF } = window.jspdf;
+/* PDF generation uses the locally bundled jsPDF library. */
+const jsPDF = globalThis.jspdf?.jsPDF;
+
+if (typeof jsPDF !== "function") {
+  throw new Error("The bundled jsPDF library could not be loaded.");
+}
 
 chrome.runtime.onMessage.addListener(async msg => {
   if (msg.type !== "EXPORT") return;
+
+  try {
+  if (!Array.isArray(msg.images) || msg.images.length === 0) {
+    throw new Error("No screenshot images were received for export.");
+  }
+
+  if (msg.format === "pdf" && typeof jsPDF !== "function") {
+    throw new Error("PDF export is unavailable because the bundled PDF library did not load.");
+  }
 
   const wantDark = msg.darkMode === true;
   let images = msg.images;
@@ -100,6 +114,13 @@ chrome.runtime.onMessage.addListener(async msg => {
     url: URL.createObjectURL(blob),
     filename: sanitize(msg.title) + "." + msg.format
   });
+  } catch (error) {
+    console.error("Screenshot export failed:", error);
+    chrome.runtime.sendMessage({
+      type: "EXPORT_ERROR",
+      message: error instanceof Error ? error.message : "The export failed."
+    });
+  }
 });
 
 /* ===== HELPERS ===== */
