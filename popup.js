@@ -104,8 +104,8 @@ function initPopup() {
       setStatus(message.message || "The capture or export failed.", true);
       startButton.disabled = false;
     }
-    if (message.type === "DOWNLOAD") {
-      setStatus("Your file is ready to download.");
+    if (message.type === "DOWNLOAD_COMPLETE") {
+      setStatus("Your file is ready. Check your downloads.");
       startButton.disabled = false;
     }
   });
