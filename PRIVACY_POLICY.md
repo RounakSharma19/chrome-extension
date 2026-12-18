@@ -1,25 +1,35 @@
 # Privacy Policy – Full Page Screenshot Exporter
 
-**Last updated:** January 2026
+**Last updated:** December 19, 2026
 
-Full Page Screenshot Exporter does not collect, store, or transmit any personal or sensitive user data.
+Full Page Screenshot Exporter processes screenshots locally in the user's browser. It does not send captured webpage content, screenshots, browsing history, or personal information to the developer or to any analytics or advertising service.
 
-## Data Collection
-This extension does not collect any personal information, browsing history, or user activity data.
+## Information accessed and processed
 
-## Data Usage
-All processing, including webpage capture and file export, happens locally within the user’s browser. No data is sent to external servers.
+When the user explicitly opens the extension and starts a capture, the extension temporarily accesses the active tab to capture the visible viewport and, for full-page capture, scroll the page between viewport captures. The resulting image data is processed locally to create the requested PDF, PNG, or JPEG file.
+
+The extension stores only the user's dark-mode preference using Chrome's extension storage. The preference is not transmitted off the device.
+
+## Information sharing and transmission
+
+The extension does not operate a backend service and does not upload page content, screenshots, or export files. It does not use analytics, advertising, tracking, or remote code execution. The PDF library is bundled with the extension and runs locally.
 
 ## Permissions
-The extension requires certain permissions (such as active tab access, scripting, and downloads) only to perform its core functionality when initiated by the user.
 
-## Third-Party Services
-This extension does not use third-party analytics, tracking, advertising services, or remote code execution.
+- **activeTab:** temporary access to the tab the user explicitly chooses to capture.
+- **scripting:** run the capture routine in the temporarily authorized tab.
+- **offscreen:** process images and generate export files using local browser APIs.
+- **downloads:** save the file the user requested.
+- **storage:** save the dark-mode preference locally in Chrome extension storage.
 
-## User Control
-The extension runs only when the user explicitly activates it.
+The extension does not request persistent host permissions for all websites.
+
+## User control
+
+Capture begins only after the user opens the extension and selects **Start Capture**. The user chooses the output format and can close the popup or navigate away to stop using the feature.
 
 ## Contact
-If you have questions about this privacy policy, contact:
 
-📧 rounaksharma808@gmail.com
+For privacy questions, contact:
+
+rounaksharma808@gmail.com
