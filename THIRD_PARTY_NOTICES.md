@@ -1,13 +1,13 @@
 # Third-party notices
 
-## jsPDF
+## jsPDF 2.5.1
 
-This extension bundles the jsPDF UMD distribution as `jspdf.umd.min.js` for local PDF generation.
+This extension includes the locally bundled UMD distribution of jsPDF 2.5.1 in `jspdf.umd.min.js`.
 
 - Project: https://github.com/parallax/jsPDF
 - npm package: https://www.npmjs.com/package/jspdf
 - License: MIT
 
-The bundled library includes its upstream license header. The library is included in the extension package and is not fetched from a remote server at runtime.
+The bundled JavaScript begins with the upstream jsPDF license and copyright notice. It is included in the extension package and is not fetched from a CDN or executed from a remote source at runtime.
 
-For the exact bundled release version, consult the version string in the library header or its upstream release metadata before publishing.
+The upstream project and its contributors retain their respective copyrights.
