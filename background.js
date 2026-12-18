@@ -1,248 +1,304 @@
-// 🔥 WELCOME PAGE ON FIRST INSTALL ONLY
-chrome.runtime.onInstalled.addListener(details => {
+// Open the welcome page once, after a fresh installation.
+chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === "install") {
-    chrome.tabs.create({
-      url: chrome.runtime.getURL("welcome.html")
-    });
+    chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") });
   }
 });
 
 let cancelled = false;
-let title = "capture";
-let format = "pdf";
-let mode = "full";
-let darkMode = false;
+let activeExport = {
+  title: "capture",
+  format: "pdf",
+  darkMode: false
+};
 
-chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.type === "START_CAPTURE") {
+    void startCapture(message, sendResponse);
+    return true;
+  }
 
-  if (msg.type === "START_CAPTURE") {
-    cancelled = false;
-    title = msg.title || "capture";
-    format = msg.format || "pdf";
-    mode = msg.mode || "full";
-    darkMode = msg.darkMode === true;
+  if (message.type === "IS_CANCELLED") {
+    sendResponse(cancelled);
+    return false;
+  }
 
-    if (mode === "selection") {
-      chrome.scripting.executeScript({
-        target: { tabId: msg.tabId },
-        func: startSelection
-      });
-    } 
-    else if (mode === "visible") {
-      chrome.tabs.get(msg.tabId, tab => {
-        chrome.tabs.captureVisibleTab(
-          tab.windowId,
-          { format: "png" },
-          img => openOffscreen([img], false)
-        );
-      });
-    } 
-    else {
-      chrome.scripting.executeScript({
-        target: { tabId: msg.tabId },
-        func: capturePage
+  if (message.type === "CAPTURE_VIEWPORT") {
+    if (!sender.tab?.windowId) {
+      sendResponse(null);
+      return false;
+    }
+
+    chrome.tabs.captureVisibleTab(sender.tab.windowId, { format: "png" }, (image) => {
+      if (chrome.runtime.lastError) {
+        sendResponse(null);
+        return;
+      }
+      sendResponse(image || null);
+    });
+    return true;
+  }
+
+  if (message.type === "SELECTION_DONE") {
+    if (!sender.tab?.windowId) return false;
+    chrome.tabs.captureVisibleTab(sender.tab.windowId, { format: "png" }, async (image) => {
+      if (chrome.runtime.lastError || !image) {
+        notifyCaptureError("Chrome could not capture the selected area.");
+        return;
+      }
+      await openOffscreen([{ img: image, rect: message.rect }], true);
+    });
+    return false;
+  }
+
+  if (message.type === "PROGRESS") {
+    chrome.runtime.sendMessage(message).catch(() => {});
+    return false;
+  }
+
+  if (message.type === "CAPTURE_COMPLETE") {
+    void openOffscreen(message.images, false);
+    return false;
+  }
+
+  if (message.type === "DOWNLOAD") {
+    chrome.downloads.download({
+      url: message.url,
+      filename: message.filename,
+      saveAs: true
+    }, (downloadId) => {
+      if (chrome.runtime.lastError || downloadId === undefined) {
+        sendResponse({
+          ok: false,
+          error: chrome.runtime.lastError?.message || "Download could not be started."
+        });
+        return;
+      }
+      sendResponse({ ok: true, downloadId });
+    });
+    return true;
+  }
+
+  if (message.type === "EXPORT_ERROR" || message.type === "CAPTURE_ERROR") {
+    notifyCaptureError(message.message || "The capture could not be completed.");
+    return false;
+  }
+
+  return false;
+});
+
+async function startCapture(message, sendResponse) {
+  const tabId = Number(message.tabId);
+
+  if (!Number.isInteger(tabId) || tabId < 0) {
+    sendResponse({ ok: false, error: "No active tab is available." });
+    notifyCaptureError("No active tab is available.");
+    return;
+  }
+
+  cancelled = false;
+  activeExport = {
+    title: message.title || "capture",
+    format: ["pdf", "png", "jpeg"].includes(message.format) ? message.format : "pdf",
+    darkMode: message.darkMode === true
+  };
+
+  try {
+    if (message.mode === "visible") {
+      const tab = await chrome.tabs.get(tabId);
+      const image = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
+      await openOffscreen([image], false);
+      sendResponse({ ok: true });
+      return;
+    }
+
+    const target = { tabId };
+    const func = message.mode === "selection" ? startSelection : capturePage;
+    await chrome.scripting.executeScript({ target, func });
+    sendResponse({ ok: true });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "Chrome could not start capture.";
+    sendResponse({ ok: false, error: reason });
+    notifyCaptureError(reason);
+  }
+}
+
+async function openOffscreen(images, isSelection) {
+  if (!Array.isArray(images) || images.length === 0) {
+    notifyCaptureError("No screenshot images were captured.");
+    return;
+  }
+
+  try {
+    if (!await chrome.offscreen.hasDocument()) {
+      await chrome.offscreen.createDocument({
+        url: "offscreen.html",
+        reasons: ["BLOBS"],
+        justification: "Generate the requested local PDF, PNG, or JPEG export using Blob and canvas APIs."
       });
     }
 
-    sendResponse(true);
-    return true;
-  }
-
-  if (msg.type === "IS_CANCELLED") {
-    sendResponse(cancelled);
-    return true;
-  }
-
-  if (msg.type === "CAPTURE_VIEWPORT") {
-    chrome.tabs.captureVisibleTab(
-      sender.tab.windowId,
-      { format: "png" },
-      img => sendResponse(img)
-    );
-    return true;
-  }
-
-  if (msg.type === "SELECTION_DONE") {
-    chrome.tabs.captureVisibleTab(
-      sender.tab.windowId,
-      { format: "png" },
-      img => openOffscreen([{ img, rect: msg.rect }], true)
-    );
-    return true;
-  }
-
-  if (msg.type === "PROGRESS") {
-    chrome.runtime.sendMessage(msg);
-  }
-
-  if (msg.type === "CAPTURE_COMPLETE") {
-    openOffscreen(msg.images, false);
-  }
-
-  if (msg.type === "DOWNLOAD") {
-    chrome.downloads.download({
-      url: msg.url,
-      filename: msg.filename,
-      saveAs: false
+    chrome.runtime.sendMessage({
+      type: "EXPORT",
+      images,
+      title: activeExport.title,
+      format: activeExport.format,
+      darkMode: activeExport.darkMode,
+      isSelection
+    }).catch((error) => {
+      notifyCaptureError(error.message || "The export document could not be reached.");
     });
+  } catch (error) {
+    notifyCaptureError(error instanceof Error ? error.message : "The export could not be started.");
   }
-});
-
-async function openOffscreen(images, isSelection) {
-  if (!await chrome.offscreen.hasDocument()) {
-    await chrome.offscreen.createDocument({
-      url: "offscreen.html",
-      reasons: ["BLOBS"],
-      justification: "Convert user-requested screenshot captures into downloadable PDF or image files using local Blob and canvas APIs."
-    });
-  }
-
-  chrome.runtime.sendMessage({
-    type: "EXPORT",
-    images,
-    title,
-    format,
-    darkMode,
-    isSelection
-  });
 }
 
-/* ================= FULL PAGE CAPTURE ================= */
+function notifyCaptureError(message) {
+  chrome.runtime.sendMessage({
+    type: "CAPTURE_ERROR",
+    message
+  }).catch(() => {});
+}
 
+/* Capture the active document using the temporary activeTab grant. */
 function capturePage() {
-  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
   function detectScroller() {
-    const list = [];
-    const vh = innerHeight;
+    const candidates = [];
+    const viewportHeight = window.innerHeight;
 
-    for (const el of document.querySelectorAll("*")) {
-      const s = getComputedStyle(el);
+    for (const element of document.querySelectorAll("*")) {
+      const style = getComputedStyle(element);
       if (
-        (s.overflowY === "auto" || s.overflowY === "scroll") &&
-        el.scrollHeight > el.clientHeight + 150
+        (style.overflowY === "auto" || style.overflowY === "scroll") &&
+        element.scrollHeight > element.clientHeight + 150
       ) {
-        const r = el.getBoundingClientRect();
-        if (r.height > 200 && r.top < vh && r.bottom > 0) {
-          list.push(el);
+        const rect = element.getBoundingClientRect();
+        if (rect.height > 200 && rect.top < viewportHeight && rect.bottom > 0) {
+          candidates.push(element);
         }
       }
     }
 
-    list.sort((a, b) => b.scrollHeight - a.scrollHeight);
-    return list[0] || document.documentElement;
+    candidates.sort((a, b) => b.scrollHeight - a.scrollHeight);
+    return candidates[0] || document.scrollingElement || document.documentElement;
   }
 
-  (async () => {
+  void (async () => {
     const images = [];
     const scroller = detectScroller();
+    const originalScrollTop = scroller.scrollTop;
 
-    scroller.scrollTop = 0;
+    try {
+      scroller.scrollTop = 0;
+      await wait(250);
 
-    const viewport = scroller.clientHeight;
-    const maxScroll = scroller.scrollHeight - viewport;
+      const viewport = Math.max(scroller.clientHeight, window.innerHeight);
+      const maxScroll = Math.max(0, scroller.scrollHeight - viewport);
+      let previousTop = -1;
+      let iterations = 0;
+      const maxIterations = Math.ceil(maxScroll / Math.max(viewport, 1)) + 2;
 
-    while (true) {
-      if (await chrome.runtime.sendMessage({ type: "IS_CANCELLED" })) return;
+      while (iterations < maxIterations) {
+        if (await chrome.runtime.sendMessage({ type: "IS_CANCELLED" })) return;
 
-      await wait(120); // 🔥 reduced
+        await wait(250);
+        const image = await chrome.runtime.sendMessage({ type: "CAPTURE_VIEWPORT" });
+        if (!image) throw new Error("Chrome could not capture this page viewport.");
+        images.push(image);
 
-      const img = await chrome.runtime.sendMessage({
-        type: "CAPTURE_VIEWPORT"
-      });
-      if (img) images.push(img);
+        const currentTop = scroller.scrollTop;
+        if (currentTop >= maxScroll || currentTop === previousTop) break;
 
-      const before = scroller.scrollTop;
-      scroller.scrollTop = Math.min(before + viewport, maxScroll);
+        previousTop = currentTop;
+        scroller.scrollTop = Math.min(currentTop + viewport, maxScroll);
+        scroller.dispatchEvent(new Event("scroll", { bubbles: true }));
+        await wait(200);
 
-      await wait(80); // 🔥 reduced
+        const progress = maxScroll > 0
+          ? Math.min(100, Math.round((scroller.scrollTop / maxScroll) * 100))
+          : 100;
+        chrome.runtime.sendMessage({ type: "PROGRESS", value: progress }).catch(() => {});
+        iterations += 1;
+      }
 
+      if (images.length === 0) throw new Error("No screenshots were captured.");
+      chrome.runtime.sendMessage({ type: "CAPTURE_COMPLETE", images }).catch(() => {});
+    } catch (error) {
       chrome.runtime.sendMessage({
-        type: "PROGRESS",
-        value: Math.min(
-          100,
-          Math.round((scroller.scrollTop / maxScroll) * 100)
-        )
-      });
-
-      if (scroller.scrollTop === before) break;
+        type: "CAPTURE_ERROR",
+        message: error instanceof Error ? error.message : "The capture failed."
+      }).catch(() => {});
+    } finally {
+      scroller.scrollTop = originalScrollTop;
     }
-
-    scroller.scrollTop = 0;
-    chrome.runtime.sendMessage({
-      type: "CAPTURE_COMPLETE",
-      images
-    });
   })();
 }
-
-/* ================= SELECTION MODE (UNCHANGED) ================= */
 
 function startSelection() {
   const overlay = document.createElement("div");
   Object.assign(overlay.style, {
     position: "fixed",
-    inset: 0,
+    inset: "0",
     background: "rgba(0,0,0,0.25)",
     cursor: "crosshair",
-    zIndex: 999999
+    zIndex: "2147483647"
   });
 
   const box = document.createElement("div");
   Object.assign(box.style, {
     position: "absolute",
     border: "2px dashed #4f46e5",
-    background: "rgba(79,70,229,0.2)"
+    background: "rgba(79,70,229,0.2)",
+    pointerEvents: "none"
   });
 
   overlay.appendChild(box);
-  document.body.appendChild(overlay);
+  document.documentElement.appendChild(overlay);
 
-  let sx, sy;
+  let startX = null;
+  let startY = null;
 
-  overlay.onmousedown = e => {
-    sx = e.clientX;
-    sy = e.clientY;
-  };
+  overlay.addEventListener("mousedown", (event) => {
+    startX = event.clientX;
+    startY = event.clientY;
+  });
 
-  overlay.onmousemove = e => {
-    if (sx == null) return;
-
-    const x = Math.min(sx, e.clientX);
-    const y = Math.min(sy, e.clientY);
-    const w = Math.abs(e.clientX - sx);
-    const h = Math.abs(e.clientY - sy);
-
+  overlay.addEventListener("mousemove", (event) => {
+    if (startX === null || startY === null) return;
+    const left = Math.min(startX, event.clientX);
+    const top = Math.min(startY, event.clientY);
     Object.assign(box.style, {
-      left: x + "px",
-      top: y + "px",
-      width: w + "px",
-      height: h + "px"
+      left: left + "px",
+      top: top + "px",
+      width: Math.abs(event.clientX - startX) + "px",
+      height: Math.abs(event.clientY - startY) + "px"
     });
-  };
+  });
 
-  overlay.onmouseup = e => {
+  overlay.addEventListener("mouseup", (event) => {
+    if (startX === null || startY === null) {
+      overlay.remove();
+      return;
+    }
 
     const rect = {
-      x: Math.min(sx, e.clientX),
-      y: Math.min(sy, e.clientY),
-      width: Math.abs(e.clientX - sx),
-      height: Math.abs(e.clientY - sy),
-      dpr: window.devicePixelRatio
+      x: Math.min(startX, event.clientX),
+      y: Math.min(startY, event.clientY),
+      width: Math.abs(event.clientX - startX),
+      height: Math.abs(event.clientY - startY),
+      dpr: window.devicePixelRatio || 1
     };
 
-    overlay.style.display = "none";
-
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        overlay.remove();
-
-        chrome.runtime.sendMessage({
-          type: "SELECTION_DONE",
-          rect
-        });
-      });
-    });
-  };
+    overlay.remove();
+    if (rect.width < 1 || rect.height < 1) {
+      chrome.runtime.sendMessage({
+        type: "CAPTURE_ERROR",
+        message: "Drag to select an area before releasing the mouse."
+      }).catch(() => {});
+      return;
+    }
+    chrome.runtime.sendMessage({ type: "SELECTION_DONE", rect }).catch(() => {});
+  });
 }
-
