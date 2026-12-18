@@ -1,93 +1,118 @@
-// 🔹 Load card HTML first
+// Load the popup controls before wiring up their event handlers.
+const cardRoot = document.getElementById("card-root");
+
 fetch(chrome.runtime.getURL("popup-card.html"))
-  .then(res => res.text())
-  .then(html => {
-    document.getElementById("card-root").innerHTML = html;
-    initPopup(); // ⬅ start original logic AFTER DOM exists
+  .then((response) => {
+    if (!response.ok) throw new Error("Could not load the extension controls.");
+    return response.text();
+  })
+  .then((html) => {
+    cardRoot.innerHTML = html;
+    initPopup();
+  })
+  .catch((error) => {
+    cardRoot.textContent = error.message || "The popup could not be loaded.";
   });
 
 function initPopup() {
   const bar = document.getElementById("bar");
+  const status = document.getElementById("status");
+  const startButton = document.getElementById("start");
   const darkToggle = document.getElementById("darkMode");
 
-  /* ===== FORMAT DROPDOWN ===== */
-  const formatBtn = document.getElementById("formatBtn");
-  const formatList = document.getElementById("formatList");
-  const formatLabel = document.getElementById("formatLabel");
-  const formatInput = document.getElementById("format");
+  const wireDropdown = (buttonId, listId, labelId, inputId) => {
+    const button = document.getElementById(buttonId);
+    const list = document.getElementById(listId);
+    const label = document.getElementById(labelId);
+    const input = document.getElementById(inputId);
 
-  formatBtn.onclick = () => {
-    formatList.style.display =
-      formatList.style.display === "block" ? "none" : "block";
+    button.addEventListener("click", () => {
+      list.style.display = list.style.display === "block" ? "none" : "block";
+    });
+
+    list.querySelectorAll(".dropdown-item").forEach((item) => {
+      item.addEventListener("click", () => {
+        list.querySelectorAll(".dropdown-item").forEach((entry) => {
+          entry.classList.remove("active");
+        });
+        item.classList.add("active");
+        label.textContent = item.textContent.trim();
+        input.value = item.dataset.value;
+        list.style.display = "none";
+      });
+    });
   };
 
-  formatList.querySelectorAll(".dropdown-item").forEach(item => {
-    item.onclick = () => {
-      formatList.querySelectorAll(".dropdown-item")
-        .forEach(i => i.classList.remove("active"));
+  wireDropdown("formatBtn", "formatList", "formatLabel", "format");
+  wireDropdown("modeBtn", "modeList", "modeLabel", "mode");
 
-      item.classList.add("active");
-      formatLabel.textContent = item.textContent;
-      formatInput.value = item.dataset.value;
-      formatList.style.display = "none";
-    };
+  chrome.storage.sync.get("darkMode", (result) => {
+    if (chrome.runtime.lastError) {
+      setStatus("Could not read the saved preference.", true);
+      return;
+    }
+    darkToggle.checked = result.darkMode === true;
   });
 
-  /* ===== MODE DROPDOWN ===== */
-  const modeBtn = document.getElementById("modeBtn");
-  const modeList = document.getElementById("modeList");
-  const modeLabel = document.getElementById("modeLabel");
-  const modeInput = document.getElementById("mode");
-
-  modeBtn.onclick = () => {
-    modeList.style.display =
-      modeList.style.display === "block" ? "none" : "block";
-  };
-
-  modeList.querySelectorAll(".dropdown-item").forEach(item => {
-    item.onclick = () => {
-      modeList.querySelectorAll(".dropdown-item")
-        .forEach(i => i.classList.remove("active"));
-
-      item.classList.add("active");
-      modeLabel.textContent = item.textContent;
-      modeInput.value = item.dataset.value;
-      modeList.style.display = "none";
-    };
+  darkToggle.addEventListener("change", () => {
+    chrome.storage.sync.set({ darkMode: darkToggle.checked }, () => {
+      if (chrome.runtime.lastError) {
+        setStatus("Could not save the dark-mode preference.", true);
+      }
+    });
   });
 
-  /* ===== DARK MODE ===== */
-  chrome.storage.sync.get("darkMode", r => {
-    darkToggle.checked = !!r.darkMode;
-  });
-
-  darkToggle.onchange = () => {
-    chrome.storage.sync.set({ darkMode: darkToggle.checked });
-  };
-
-  /* ===== START CAPTURE ===== */
-  document.getElementById("start").onclick = async () => {
+  startButton.addEventListener("click", async () => {
     bar.style.width = "0%";
+    setStatus("Starting capture…");
+    startButton.disabled = true;
 
-    const [tab] = await chrome.tabs.query({
-      active: true,
-      currentWindow: true
-    });
+    try {
+      const [tab] = await chrome.tabs.query({
+        active: true,
+        currentWindow: true
+      });
 
-    chrome.runtime.sendMessage({
-      type: "START_CAPTURE",
-      tabId: tab.id,
-      title: tab.title,
-      format: formatInput.value,
-      mode: modeInput.value,
-      darkMode: darkToggle.checked
-    });
-  };
+      if (!tab?.id) throw new Error("No active tab is available.");
 
-  /* ===== PROGRESS ===== */
-  chrome.runtime.onMessage.addListener(msg => {
-    if (msg.type === "PROGRESS") {
-      bar.style.width = msg.value + "%";
+      const response = await chrome.runtime.sendMessage({
+        type: "START_CAPTURE",
+        tabId: tab.id,
+        title: tab.title || "capture",
+        format: document.getElementById("format").value,
+        mode: document.getElementById("mode").value,
+        darkMode: darkToggle.checked
+      });
+
+      if (!response?.ok) throw new Error(response?.error || "Capture could not start.");
+      setStatus("Capturing…");
+      startButton.disabled = false;
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Capture could not start.", true);
+      startButton.disabled = false;
     }
   });
+
+  chrome.runtime.onMessage.addListener((message) => {
+    if (message.type === "PROGRESS") {
+      bar.style.width = Math.max(0, Math.min(100, Number(message.value) || 0)) + "%";
+    }
+    if (message.type === "CAPTURE_COMPLETE") {
+      setStatus("Capture complete. Preparing your file…");
+    }
+    if (message.type === "EXPORT_ERROR" || message.type === "CAPTURE_ERROR") {
+      setStatus(message.message || "The capture or export failed.", true);
+      startButton.disabled = false;
+    }
+    if (message.type === "DOWNLOAD_COMPLETE") {
+      setStatus("Your file is ready. Check your downloads.");
+      startButton.disabled = false;
+    }
+  });
+
+  function setStatus(message, isError = false) {
+    if (!status) return;
+    status.textContent = message;
+    status.dataset.state = isError ? "error" : "info";
+  }
 }

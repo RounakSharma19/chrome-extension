@@ -1,119 +1,189 @@
-const { jsPDF } = window.jspdf;
+/* PDF generation uses jsPDF 2.5.1, bundled locally with this extension. */
+const jsPDF = globalThis.jspdf?.jsPDF;
 
-chrome.runtime.onMessage.addListener(async msg => {
-  if (msg.type !== "EXPORT") return;
-
-  const wantDark = msg.darkMode === true;
-  let images = msg.images;
-
-  /* ===== SELECTION MODE ===== */
-  if (msg.isSelection) {
-    const { img, rect } = images[0];
-    const bitmap = await fetch(img).then(r => r.blob()).then(createImageBitmap);
-
-    const c = new OffscreenCanvas(
-      rect.width * rect.dpr,
-      rect.height * rect.dpr
-    );
-
-    c.getContext("2d").drawImage(
-      bitmap,
-      rect.x * rect.dpr,
-      rect.y * rect.dpr,
-      rect.width * rect.dpr,
-      rect.height * rect.dpr,
-      0,
-      0,
-      c.width,
-      c.height
-    );
-
-    images = [c];
-  }
-
-  /* ===== DECODE IMAGES ===== */
-  const canvases = await Promise.all(
-    images.map(async src => {
-      if (src instanceof OffscreenCanvas) return src;
-
-      const bm = await fetch(src).then(r => r.blob()).then(createImageBitmap);
-      const c = new OffscreenCanvas(bm.width, bm.height);
-      const ctx = c.getContext("2d");
-
-      if (wantDark) {
-        ctx.filter = "invert(1) hue-rotate(180deg)";
-      }
-
-      ctx.drawImage(bm, 0, 0);
-      ctx.filter = "none";
-      return c;
-    })
-  );
-
-  /* ===== PDF EXPORT ===== */
-  if (msg.format === "pdf") {
-    const pdf = new jsPDF({
-      orientation:
-        canvases[0].width > canvases[0].height ? "landscape" : "portrait",
-      unit: "px",
-      format: [canvases[0].width, canvases[0].height]
-    });
-
-    for (let i = 0; i < canvases.length; i++) {
-      if (i > 0) {
-        pdf.addPage([canvases[i].width, canvases[i].height]);
-      }
-
-      const img = await canvasToBase64(canvases[i]);
-      pdf.addImage(img, "PNG", 0, 0, canvases[i].width, canvases[i].height);
-    }
-
-    chrome.runtime.sendMessage({
-      type: "DOWNLOAD",
-      url: pdf.output("bloburl"),
-      filename: sanitize(msg.title) + ".pdf"
-    });
-
-    return;
-  }
-
-  /* ===== PNG / JPEG EXPORT ===== */
-  const width = Math.max(...canvases.map(c => c.width));
-  const height = canvases.reduce((s, c) => s + c.height, 0);
-
-  const out = new OffscreenCanvas(width, height);
-  const ctx = out.getContext("2d");
-
-  let y = 0;
-  canvases.forEach(c => {
-    ctx.drawImage(c, 0, y);
-    y += c.height;
-  });
-
-  const blob = await out.convertToBlob({
-    type: msg.format === "jpeg" ? "image/jpeg" : "image/png",
-    quality: 0.95
-  });
-
-  chrome.runtime.sendMessage({
-    type: "DOWNLOAD",
-    url: URL.createObjectURL(blob),
-    filename: sanitize(msg.title) + "." + msg.format
-  });
+chrome.runtime.onMessage.addListener((message) => {
+  if (message.type !== "EXPORT") return;
+  void exportCapture(message);
 });
 
-/* ===== HELPERS ===== */
+async function exportCapture(message) {
+  try {
+    if (!Array.isArray(message.images) || message.images.length === 0) {
+      throw new Error("No screenshot images were received.");
+    }
 
-function canvasToBase64(canvas) {
-  return new Promise(resolve => {
-    canvas.convertToBlob({ type: "image/png" }).then(blob => {
-      const r = new FileReader();
-      r.onloadend = () => resolve(r.result.split(",")[1]);
-      r.readAsDataURL(blob);
+    if (message.format === "pdf" && typeof jsPDF !== "function") {
+      throw new Error("PDF export could not start because the bundled jsPDF library failed to load.");
+    }
+
+    let imageSources = message.images;
+
+    if (message.isSelection) {
+      imageSources = [await cropSelection(imageSources[0])];
+    }
+
+    const canvases = await Promise.all(
+      imageSources.map((source) => decodeImage(source, message.darkMode === true))
+    );
+
+    if (message.format === "pdf") {
+      await exportPdf(canvases, message.title);
+      return;
+    }
+
+    if (!["png", "jpeg"].includes(message.format)) {
+      throw new Error("The selected export format is not supported.");
+    }
+
+    await exportImage(canvases, message.title, message.format);
+  } catch (error) {
+    console.error("Screenshot export failed:", error);
+    chrome.runtime.sendMessage({
+      type: "EXPORT_ERROR",
+      message: error instanceof Error ? error.message : "The export failed."
     });
+  }
+}
+
+async function cropSelection(selection) {
+  if (!selection || typeof selection.img !== "string" || !selection.rect) {
+    throw new Error("The selected capture area is invalid.");
+  }
+
+  const { rect } = selection;
+  const bitmap = await fetchBitmap(selection.img);
+  const width = Math.round(rect.width * rect.dpr);
+  const height = Math.round(rect.height * rect.dpr);
+
+  if (width <= 0 || height <= 0) {
+    throw new Error("Select an area larger than zero pixels.");
+  }
+
+  const canvas = new OffscreenCanvas(width, height);
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Unable to create the screenshot canvas.");
+
+  context.drawImage(
+    bitmap,
+    Math.round(rect.x * rect.dpr),
+    Math.round(rect.y * rect.dpr),
+    width,
+    height,
+    0,
+    0,
+    width,
+    height
+  );
+  bitmap.close?.();
+  return canvas;
+}
+
+async function decodeImage(source, darkMode) {
+  if (source instanceof OffscreenCanvas) return source;
+  if (typeof source !== "string") {
+    throw new Error("A screenshot image could not be decoded.");
+  }
+
+  const bitmap = await fetchBitmap(source);
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Unable to create the screenshot canvas.");
+
+  if (darkMode) context.filter = "invert(1) hue-rotate(180deg)";
+  context.drawImage(bitmap, 0, 0);
+  context.filter = "none";
+  bitmap.close?.();
+
+  return canvas;
+}
+
+async function fetchBitmap(dataUrl) {
+  const response = await fetch(dataUrl);
+  if (!response.ok) throw new Error("A captured screenshot could not be read.");
+  return createImageBitmap(await response.blob());
+}
+
+async function exportPdf(canvases, title) {
+  const first = canvases[0];
+  const pdf = new jsPDF({
+    orientation: first.width > first.height ? "landscape" : "portrait",
+    unit: "px",
+    format: [first.width, first.height],
+    compress: true
+  });
+
+  for (let index = 0; index < canvases.length; index += 1) {
+    const canvas = canvases[index];
+    if (index > 0) {
+      pdf.addPage([canvas.width, canvas.height],
+        canvas.width > canvas.height ? "landscape" : "portrait");
+    }
+
+    const imageData = await canvasToDataUrl(canvas);
+    pdf.addImage(imageData, "PNG", 0, 0, canvas.width, canvas.height);
+  }
+
+  const blob = pdf.output("blob");
+  await downloadBlob(blob, title, "pdf");
+}
+
+async function exportImage(canvases, title, format) {
+  const width = Math.max(...canvases.map((canvas) => canvas.width));
+  const height = canvases.reduce((total, canvas) => total + canvas.height, 0);
+
+  const output = new OffscreenCanvas(width, height);
+  const context = output.getContext("2d");
+  if (!context) throw new Error("Unable to create the export canvas.");
+
+  let y = 0;
+  for (const canvas of canvases) {
+    context.drawImage(canvas, 0, y);
+    y += canvas.height;
+  }
+
+  const mimeType = format === "jpeg" ? "image/jpeg" : "image/png";
+  const blob = await output.convertToBlob({
+    type: mimeType,
+    ...(format === "jpeg" ? { quality: 0.95 } : {})
+  });
+
+  await downloadBlob(blob, title, format);
+}
+
+async function canvasToDataUrl(canvas) {
+  const blob = await canvas.convertToBlob({ type: "image/png" });
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Unable to encode a screenshot for PDF export."));
+    reader.onload = () => resolve(reader.result);
+    reader.readAsDataURL(blob);
   });
 }
 
-function sanitize(name) {
-  return name.replace(/[<>:"/\\|?*]+/g, "").slice(0, 80);
+async function downloadBlob(blob, title, extension) {
+  const url = URL.createObjectURL(blob);
+  const filename = `${sanitizeFilename(title)}.${extension}`;
+
+  try {
+    const response = await chrome.runtime.sendMessage({
+      type: "DOWNLOAD",
+      url,
+      filename
+    });
+    if (!response?.ok) {
+      throw new Error(response?.error || "Chrome could not start the download.");
+    }
+  } finally {
+    // The download API consumes the Blob URL after the request begins.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
+}
+
+function sanitizeFilename(value) {
+  const safe = String(value || "capture")
+    .replace(/[<>:"/\\|?*\u0000-\u001F]/g, "")
+    .replace(/[. ]+$/g, "")
+    .trim()
+    .slice(0, 80);
+  return safe || "capture";
 }
