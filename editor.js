@@ -4,6 +4,7 @@ const statusEl=document.getElementById("editor-status");
 const undoButton=document.getElementById("undo");
 const redoButton=document.getElementById("redo");
 const exportButton=document.getElementById("export");
+const copyButton=document.getElementById("copy");
 const formatSelect=document.getElementById("format");
 const colorInput=document.getElementById("color");
 const sizeInput=document.getElementById("size");
@@ -107,3 +108,4 @@ exportButton.addEventListener("click",()=>{
     else setStatus("Export started. Check your Downloads folder.");
   });
 });
+copyButton.addEventListener("click",async()=>{if(!canvas.width){setStatus("There is no screenshot to copy.");return;}copyButton.disabled=true;try{const blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("The edited image could not be prepared.")),"image/png"));await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]);setStatus("Edited screenshot copied to the clipboard.");}catch(error){setStatus(error instanceof Error?error.message:"Clipboard access is unavailable.");}finally{copyButton.disabled=false;}});
