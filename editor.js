@@ -9,6 +9,21 @@ let tool="pen",drawing=false,start=null,last=null,baseImage=null,history=[],hist
 let cropRect=null,cropDrag=null,textPoint=null;
 const $=id=>document.getElementById(id);
 function setStatus(message){statusEl.textContent=message;}
+const formatTrigger=$("format-trigger"),formatMenu=$("format-menu"),formatLabel=$("format-label");
+function closeFormatMenu(){formatMenu.hidden=true;formatTrigger.setAttribute("aria-expanded","false");}
+formatTrigger.addEventListener("click",()=>{const open=formatMenu.hidden;formatMenu.hidden=!open;formatTrigger.setAttribute("aria-expanded",String(open));});
+formatMenu.querySelectorAll("[data-format]").forEach(option=>option.addEventListener("click",()=>{
+ const value=option.dataset.format;formatSelect.value=value;formatLabel.textContent=value==="pdf"?"PDF document":value==="png"?"PNG image":"JPEG image";
+ formatMenu.querySelectorAll("[role=option]").forEach(item=>item.setAttribute("aria-selected",String(item===option)));closeFormatMenu();
+}));
+document.addEventListener("click",e=>{if(!e.target.closest("#format-select"))closeFormatMenu();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeFormatMenu();});
+document.querySelectorAll("[data-filter]").forEach(button=>button.addEventListener("click",()=>{
+ if(!canvas.width)return;const filter=button.dataset.filter;const source=document.createElement("canvas");source.width=canvas.width;source.height=canvas.height;source.getContext("2d").drawImage(canvas,0,0);
+ ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();ctx.filter=filter==="none"?"none":filter;ctx.drawImage(source,0,0);ctx.restore();
+ document.querySelectorAll("[data-filter]").forEach(item=>item.classList.toggle("active",item===button));snapshot();setStatus(filter==="none"?"Original look restored.":"Applied "+button.textContent+" look.");
+}));
+
 function snapshot(){
  if(!canvas.width||!canvas.height)return;
  history=history.slice(0,historyIndex+1);history.push(canvas.toDataURL("image/png"));
