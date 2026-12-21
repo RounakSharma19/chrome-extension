@@ -1,122 +1,164 @@
 const canvas=document.getElementById("canvas");
 const ctx=canvas.getContext("2d",{willReadFrequently:true});
 const statusEl=document.getElementById("editor-status");
-const undoButton=document.getElementById("undo");
-const redoButton=document.getElementById("redo");
-const exportButton=document.getElementById("export");
-const copyButton=document.getElementById("copy");
-const formatSelect=document.getElementById("format");
-const colorInput=document.getElementById("color");
-const sizeInput=document.getElementById("size");
-let tool="pen",drawing=false,start=null,last=null,baseImage=null;
-let history=[],historyIndex=-1,activeCapture=null;
-
+const undoButton=document.getElementById("undo"),redoButton=document.getElementById("redo");
+const exportButton=document.getElementById("export"),copyButton=document.getElementById("copy");
+const formatSelect=document.getElementById("format"),colorInput=document.getElementById("color"),sizeInput=document.getElementById("size");
+const blurInput=document.getElementById("blur-strength"),cropActions=document.getElementById("crop-actions");
+let tool="pen",drawing=false,start=null,last=null,baseImage=null,history=[],historyIndex=-1,activeCapture=null;
+let cropRect=null,cropDrag=null,textPoint=null;
+const $=id=>document.getElementById(id);
 function setStatus(message){statusEl.textContent=message;}
 function snapshot(){
-  if(!canvas.width||!canvas.height)return;
-  const image=canvas.toDataURL("image/png");
-  history=history.slice(0,historyIndex+1);history.push(image);
-  if(history.length>10)history.shift();
-  historyIndex=history.length-1;syncHistory();
+ if(!canvas.width||!canvas.height)return;
+ history=history.slice(0,historyIndex+1);history.push(canvas.toDataURL("image/png"));
+ if(history.length>15)history.shift();historyIndex=history.length-1;syncHistory();
 }
 function syncHistory(){undoButton.disabled=historyIndex<=0;redoButton.disabled=historyIndex>=history.length-1;}
-function restore(index){if(index<0||index>=history.length)return;const image=new Image();image.onload=()=>{canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;ctx.drawImage(image,0,0);historyIndex=index;syncHistory();};image.src=history[index];}
-function setTool(next){tool=next;document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===tool));setStatus(tool==="blur"?"Drag over an area to blur it.":tool==="crop"?"Drag to choose the crop area, then confirm.":`Selected ${tool} tool.`);}
+function restore(index){
+ if(index<0||index>=history.length)return;const image=new Image();
+ image.onload=()=>{canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;ctx.drawImage(image,0,0);historyIndex=index;cropRect=null;cropActions.hidden=true;syncHistory();};
+ image.src=history[index];
+}
+function setTool(next){
+ tool=next;document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===tool));
+ cropRect=null;cropActions.hidden=true;
+ setStatus(({blur:"Drag over the area to blur. Adjust blur strength in the left panel.",pixelate:"Drag over an area to pixelate sensitive details.",crop:"Drag to create a crop. Move it or adjust its corner handles, then apply.",text:"Click the screenshot to place a text annotation."})[tool]||"Selected "+tool+".");
+}
 document.querySelectorAll("[data-tool]").forEach(b=>b.addEventListener("click",()=>setTool(b.dataset.tool)));
-undoButton.addEventListener("click",()=>restore(historyIndex-1));
-redoButton.addEventListener("click",()=>restore(historyIndex+1));
-function point(event){const r=canvas.getBoundingClientRect();return{x:(event.clientX-r.left)*(canvas.width/r.width),y:(event.clientY-r.top)*(canvas.height/r.height)};}
+undoButton.addEventListener("click",()=>restore(historyIndex-1));redoButton.addEventListener("click",()=>restore(historyIndex+1));
+$("size").addEventListener("input",()=> $("size-value").textContent=sizeInput.value+" px");
+blurInput.addEventListener("input",()=> $("blur-value").textContent=blurInput.value+" px");
+function point(e){const r=canvas.getBoundingClientRect();return{x:Math.max(0,Math.min(canvas.width,(e.clientX-r.left)*canvas.width/r.width)),y:Math.max(0,Math.min(canvas.height,(e.clientY-r.top)*canvas.height/r.height))};}
+function normalized(a,b){return{x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(b.x-a.x),h:Math.abs(b.y-a.y)};}
 function drawArrow(a,b){const angle=Math.atan2(b.y-a.y,b.x-a.x),head=Math.max(12,Number(sizeInput.value)*3);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.moveTo(b.x,b.y);ctx.lineTo(b.x-head*Math.cos(angle-Math.PI/6),b.y-head*Math.sin(angle-Math.PI/6));ctx.moveTo(b.x,b.y);ctx.lineTo(b.x-head*Math.cos(angle+Math.PI/6),b.y-head*Math.sin(angle+Math.PI/6));ctx.stroke();}
-function drawShape(a,b,preview=false){
-  if(preview&&baseImage)ctx.putImageData(baseImage,0,0);
-  ctx.strokeStyle=colorInput.value;ctx.fillStyle=colorInput.value;ctx.lineWidth=Number(sizeInput.value);ctx.lineCap="round";ctx.lineJoin="round";
-  if(tool==="arrow"){drawArrow(a,b);return;}
-  if(tool==="rect"){ctx.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);return;}
-  if(tool==="ellipse"){ctx.beginPath();ctx.ellipse((a.x+b.x)/2,(a.y+b.y)/2,Math.abs(b.x-a.x)/2,Math.abs(b.y-a.y)/2,0,0,Math.PI*2);ctx.stroke();}
+function drawShape(a,b){
+ ctx.strokeStyle=colorInput.value;ctx.lineWidth=Number(sizeInput.value);ctx.lineCap="round";ctx.lineJoin="round";
+ if(tool==="arrow")drawArrow(a,b);
+ if(tool==="line"){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+ if(tool==="rect"){const r=normalized(a,b);ctx.strokeRect(r.x,r.y,r.w,r.h);}
+ if(tool==="ellipse"){ctx.beginPath();ctx.ellipse((a.x+b.x)/2,(a.y+b.y)/2,Math.abs(b.x-a.x)/2,Math.abs(b.y-a.y)/2,0,0,Math.PI*2);ctx.stroke();}
 }
-function blurRegion(a,b){
-  const x=Math.max(0,Math.min(a.x,b.x)),y=Math.max(0,Math.min(a.y,b.y));
-  const w=Math.min(canvas.width-x,Math.abs(b.x-a.x)),h=Math.min(canvas.height-y,Math.abs(b.y-a.y));
-  if(w<2||h<2)return;
-  const temp=document.createElement("canvas");temp.width=Math.ceil(w);temp.height=Math.ceil(h);
-  const tc=temp.getContext("2d");tc.drawImage(canvas,x,y,w,h,0,0,w,h);
-  ctx.save();ctx.filter="blur(12px)";ctx.drawImage(temp,x,y,w,h);ctx.restore();
+function drawCropOverlay(){
+ if(!baseImage||!cropRect)return;ctx.putImageData(baseImage,0,0);
+ const r=cropRect;ctx.save();ctx.fillStyle="rgba(13,18,35,.48)";
+ ctx.fillRect(0,0,canvas.width,r.y);ctx.fillRect(0,r.y,r.x,r.h);ctx.fillRect(r.x+r.w,r.y,canvas.width-r.x-r.w,r.h);ctx.fillRect(0,r.y+r.h,canvas.width,canvas.height-r.y-r.h);
+ ctx.strokeStyle="#fff";ctx.lineWidth=Math.max(2,canvas.width/1200);ctx.setLineDash([8,5]);ctx.strokeRect(r.x,r.y,r.w,r.h);ctx.setLineDash([]);
+ const hs= Math.max(8,canvas.width/150);ctx.fillStyle="#fff";ctx.strokeStyle="#514fe5";ctx.lineWidth=2;
+ [[r.x,r.y],[r.x+r.w,r.y],[r.x,r.y+r.h],[r.x+r.w,r.y+r.h]].forEach(([x,y])=>{ctx.fillRect(x-hs/2,y-hs/2,hs,hs);ctx.strokeRect(x-hs/2,y-hs/2,hs,hs);});ctx.restore();
 }
-canvas.addEventListener("pointerdown",event=>{
-  if(!canvas.width)return;
-  const p=point(event);start=p;last=p;drawing=true;canvas.setPointerCapture(event.pointerId);
-  if(tool==="text"){const value=prompt("Enter annotation text:");drawing=false;if(value){ctx.fillStyle=colorInput.value;ctx.font=`bold ${Math.max(14,Number(sizeInput.value)*4)}px sans-serif`;ctx.fillText(value,p.x,p.y);snapshot();}return;}
-  baseImage=ctx.getImageData(0,0,canvas.width,canvas.height);
+function cropHit(p){
+ if(!cropRect)return null;const r=cropRect,t=Math.max(12,canvas.width/90);
+ for(const [name,x,y] of [["nw",r.x,r.y],["ne",r.x+r.w,r.y],["sw",r.x,r.y+r.h],["se",r.x+r.w,r.y+r.h]])if(Math.abs(p.x-x)<t&&Math.abs(p.y-y)<t)return name;
+ if(p.x>=r.x&&p.x<=r.x+r.w&&p.y>=r.y&&p.y<=r.y+r.h)return "move";return null;
+}
+function showModal(id){$(id).hidden=false;const focus=$(id).querySelector("textarea,input,select");if(focus)focus.focus();}
+function closeModal(id){$(id).hidden=true;}
+document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>closeModal(b.dataset.close)));
+function applyBlur(r){
+ const radius=Number(blurInput.value),source=document.createElement("canvas");source.width=canvas.width;source.height=canvas.height;source.getContext("2d").putImageData(baseImage,0,0);
+ ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();ctx.filter="blur("+radius+"px)";ctx.drawImage(source,0,0);ctx.restore();
+}
+function applyPixelate(r){
+ const block=Math.max(5,Math.round(Number(blurInput.value)*1.5)),small=document.createElement("canvas");
+ small.width=Math.max(1,Math.ceil(r.w/block));small.height=Math.max(1,Math.ceil(r.h/block));
+ const sc=small.getContext("2d");sc.imageSmoothingEnabled=true;sc.drawImage(canvas,r.x,r.y,r.w,r.h,0,0,small.width,small.height);
+ ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(small,0,0,small.width,small.height,r.x,r.y,r.w,r.h);ctx.restore();
+}
+canvas.addEventListener("pointerdown",e=>{
+ if(!canvas.width)return;const p=point(e);
+ if(tool==="text"){textPoint=p;$("annotation-text").value="";$("modal-font-size").value=$("font-size").value; $("modal-text-color").value=colorInput.value;showModal("text-modal");return;}
+ if(tool==="crop"){
+  if(!baseImage)baseImage=ctx.getImageData(0,0,canvas.width,canvas.height);
+  const hit=cropHit(p);
+  if(hit){cropDrag={kind:hit,point:p,original:{...cropRect}};}
+  else{cropRect={x:p.x,y:p.y,w:0,h:0};cropDrag={kind:"new",point:p};}
+  drawing=true;canvas.setPointerCapture(e.pointerId);drawCropOverlay();cropActions.hidden=false;return;
+ }
+ start=p;last=p;drawing=true;canvas.setPointerCapture(e.pointerId);baseImage=ctx.getImageData(0,0,canvas.width,canvas.height);
 });
-canvas.addEventListener("pointermove",event=>{
-  if(!drawing||!start)return;const p=point(event);
-  if(tool==="pen"||tool==="highlight"){
-    ctx.strokeStyle=tool==="highlight"?colorInput.value+"66":colorInput.value;
-    ctx.lineWidth=tool==="highlight"?Number(sizeInput.value)*4:Number(sizeInput.value);
-    ctx.lineCap="round";ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();last=p;
-  }else if(["arrow","rect","ellipse"].includes(tool)){drawShape(start,p,true);}
-  else if(tool==="crop"){ctx.putImageData(baseImage,0,0);ctx.save();ctx.strokeStyle="#5b5ce2";ctx.lineWidth=2;ctx.setLineDash([7,5]);ctx.strokeRect(start.x,start.y,p.x-start.x,p.y-start.y);ctx.restore();}
-  else if(tool==="blur"){ctx.putImageData(baseImage,0,0);ctx.save();ctx.fillStyle="#5b5ce255";ctx.fillRect(start.x,start.y,p.x-start.x,p.y-start.y);ctx.restore();}
+canvas.addEventListener("pointermove",e=>{
+ if(!drawing)return;const p=point(e);
+ if(tool==="crop"&&cropDrag){
+  const d=cropDrag,dx=p.x-d.point.x,dy=p.y-d.point.y,r=d.original||{x:d.point.x,y:d.point.y,w:0,h:0};
+  if(d.kind==="new")cropRect=normalized(d.point,p);
+  else if(d.kind==="move")cropRect={...r,x:Math.max(0,Math.min(canvas.width-r.w,r.x+dx)),y:Math.max(0,Math.min(canvas.height-r.h,r.y+dy))};
+  else{let x1=r.x,y1=r.y,x2=r.x+r.w,y2=r.y+r.h;if(d.kind.includes("w"))x1=Math.max(0,Math.min(x2-2,x1+dx));if(d.kind.includes("e"))x2=Math.max(x1+2,Math.min(canvas.width,x2+dx));if(d.kind.includes("n"))y1=Math.max(0,Math.min(y2-2,y1+dy));if(d.kind.includes("s"))y2=Math.max(y1+2,Math.min(canvas.height,y2+dy));cropRect={x:x1,y:y1,w:x2-x1,h:y2-y1};}
+  drawCropOverlay();return;
+ }
+ if(tool==="pen"||tool==="highlight"){
+  ctx.strokeStyle=colorInput.value;ctx.globalAlpha=tool==="highlight"?.28:1;ctx.lineWidth=tool==="highlight"?Number(sizeInput.value)*4:Number(sizeInput.value);ctx.lineCap="round";ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();ctx.globalAlpha=1;last=p;
+ }else if(["arrow","line","rect","ellipse"].includes(tool)){
+  ctx.putImageData(baseImage,0,0);drawShape(start,p);
+ }else if(tool==="blur"||tool==="pixelate"){
+  ctx.putImageData(baseImage,0,0);const r=normalized(start,p);ctx.fillStyle="rgba(91,92,226,.20)";ctx.fillRect(r.x,r.y,r.w,r.h);ctx.strokeStyle="#5b5ce2";ctx.setLineDash([6,4]);ctx.strokeRect(r.x,r.y,r.w,r.h);ctx.setLineDash([]);
+ }
 });
-canvas.addEventListener("pointerup",event=>{
-  if(!drawing||!start)return;const end=point(event);drawing=false;
-  if(["arrow","rect","ellipse"].includes(tool)){ctx.putImageData(baseImage,0,0);drawShape(start,end,false);}
-  if(tool==="blur"){ctx.putImageData(baseImage,0,0);blurRegion(start,end);}
-  if(tool==="crop"){
-    ctx.putImageData(baseImage,0,0);
-    const x=Math.max(0,Math.min(start.x,end.x)),y=Math.max(0,Math.min(start.y,end.y));
-    const w=Math.min(canvas.width-x,Math.abs(end.x-start.x)),h=Math.min(canvas.height-y,Math.abs(end.y-start.y));
-    if(w>2&&h>2&&confirm("Crop the screenshot to this selection?")){const data=ctx.getImageData(x,y,w,h);canvas.width=w;canvas.height=h;ctx.putImageData(data,0,0);}
-    else ctx.putImageData(baseImage,0,0);
-  }
-  snapshot();start=null;last=null;baseImage=null;
+function finishPointer(e){
+ if(!drawing)return;drawing=false;const end=point(e);
+ if(tool==="crop"){cropDrag=null;return;}
+ if(["arrow","line","rect","ellipse"].includes(tool)){ctx.putImageData(baseImage,0,0);drawShape(start,end);}
+ if(tool==="blur"||tool==="pixelate"){ctx.putImageData(baseImage,0,0);const r=normalized(start,end);if(r.w>3&&r.h>3){if(tool==="blur")applyBlur(r);else applyPixelate(r);}}
+ if(tool==="pen"||tool==="highlight"||["arrow","line","rect","ellipse","blur","pixelate"].includes(tool))snapshot();
+ start=null;last=null;baseImage=null;
+}
+canvas.addEventListener("pointerup",finishPointer);canvas.addEventListener("pointercancel",()=>{if(baseImage)ctx.putImageData(baseImage,0,0);drawing=false;start=null;cropDrag=null;});
+$("apply-crop").addEventListener("click",()=>{
+ if(!cropRect||cropRect.w<3||cropRect.h<3){setStatus("Select a larger crop area first.");return;}
+ const r=cropRect,x=Math.round(r.x),y=Math.round(r.y),w=Math.round(r.w),h=Math.round(r.h),data=ctx.getImageData(x,y,w,h);
+ canvas.width=w;canvas.height=h;ctx.putImageData(data,0,0);cropRect=null;baseImage=null;cropActions.hidden=true;snapshot();setStatus("Crop applied. You can undo it at any time.");
 });
-canvas.addEventListener("pointercancel",()=>{if(baseImage)ctx.putImageData(baseImage,0,0);drawing=false;start=null;baseImage=null;});
+$("cancel-crop").addEventListener("click",()=>{if(baseImage)ctx.putImageData(baseImage,0,0);cropRect=null;baseImage=null;cropDrag=null;cropActions.hidden=true;setStatus("Crop cancelled.");});
+$("apply-text").addEventListener("click",()=>{
+ const value=$("annotation-text").value.trim();if(!value){$("annotation-text").focus();return;}
+ const size=Math.max(8,Math.min(160,Number($("modal-font-size").value)||28)),style=$("text-style").value;
+ ctx.save();ctx.fillStyle=$("modal-text-color").value;ctx.font=style+" "+size+"px sans-serif";ctx.textBaseline="top";
+ value.split("\n").forEach((line,i)=>ctx.fillText(line,textPoint.x,textPoint.y+i*(size*1.25)));ctx.restore();
+ $("font-size").value=size;colorInput.value=$("modal-text-color").value;closeModal("text-modal");snapshot();setStatus("Text annotation added.");
+});
+$("resize").addEventListener("click",()=>{
+ if(!canvas.width)return;$("resize-width").value=canvas.width;$("resize-height").value=canvas.height;showModal("resize-modal");
+});
+$("resize-width").addEventListener("input",()=>{if($("keep-ratio").checked){const h=Math.round(Number($("resize-width").value)*canvas.height/canvas.width);$("resize-height").value=h;}});
+$("resize-height").addEventListener("input",()=>{if($("keep-ratio").checked){const w=Math.round(Number($("resize-height").value)*canvas.width/canvas.height);$("resize-width").value=w;}});
+$("apply-resize").addEventListener("click",()=>{
+ const w=Number($("resize-width").value),h=Number($("resize-height").value);
+ if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>16000||h>16000||w*h>30000000){setStatus("Choose valid dimensions. The result must be below 30 megapixels.");return;}
+ const old=document.createElement("canvas");old.width=canvas.width;old.height=canvas.height;old.getContext("2d").drawImage(canvas,0,0);
+ canvas.width=w;canvas.height=h;ctx.drawImage(old,0,0,w,h);closeModal("resize-modal");snapshot();setStatus("Screenshot resized to "+w+" × "+h+" pixels.");
+});
+function transformImage(kind){
+ if(!canvas.width)return;const old=document.createElement("canvas");old.width=canvas.width;old.height=canvas.height;old.getContext("2d").drawImage(canvas,0,0);
+ if(kind==="rotate"){canvas.width=old.height;canvas.height=old.width;ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(-Math.PI/2);ctx.drawImage(old,-old.width/2,-old.height/2);}
+ else{ctx.save();ctx.translate(kind==="h"?canvas.width:0,kind==="v"?canvas.height:0);ctx.scale(kind==="h"?-1:1,kind==="v"?-1:1);ctx.drawImage(old,0,0);ctx.restore();}
+ snapshot();setStatus(kind==="rotate"?"Rotated screenshot 90 degrees.":"Flipped screenshot.");
+}
+$("rotate-left").addEventListener("click",()=>transformImage("rotate"));$("rotate-right").addEventListener("click",()=>{if(!canvas.width)return;const old=document.createElement("canvas");old.width=canvas.width;old.height=canvas.height;old.getContext("2d").drawImage(canvas,0,0);canvas.width=old.height;canvas.height=old.width;ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(Math.PI/2);ctx.drawImage(old,-old.width/2,-old.height/2);snapshot();setStatus("Rotated screenshot 90 degrees.");});
+$("flip-horizontal").addEventListener("click",()=>transformImage("h"));$("flip-vertical").addEventListener("click",()=>transformImage("v"));
+document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();restore(historyIndex+(e.shiftKey?1:-1));}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){e.preventDefault();restore(historyIndex+1);}else if(e.key==="Escape"){["text-modal","resize-modal"].forEach(closeModal);if(cropRect)$("cancel-crop").click();}});
 function loadCapture(payload){
-  activeCapture=payload;const sources=payload.images||[];
-  if(!sources.length){setStatus("No screenshot data was received.");return;}
-  Promise.all(sources.map(async item=>{
-    const source=typeof item==="string"?item:item.img;
-    const image=new Image();image.src=source;await image.decode();
-    if(typeof item==="string")return image;
-    const rect=item.rect,scale=rect.dpr||1;
-    const crop=document.createElement("canvas");crop.width=Math.round(rect.width*scale);crop.height=Math.round(rect.height*scale);
-    crop.getContext("2d").drawImage(image,Math.round(rect.x*scale),Math.round(rect.y*scale),crop.width,crop.height,0,0,crop.width,crop.height);
-    return crop;
-  })).then(items=>{
-    const width=Math.max(...items.map(i=>i.width)),height=items.reduce((sum,i)=>sum+i.height,0);
-    if(width*height>30000000)throw new Error("This capture is too large to edit safely. Try capturing a smaller region or the visible area.");
-    canvas.width=width;canvas.height=height;let y=0;
-    for(const image of items){ctx.drawImage(image,0,y);y+=image.height;}
-    history=[];historyIndex=-1;snapshot();setStatus("Capture ready. Add annotations, crop or blur regions before exporting.");
-  }).catch(error=>setStatus(error.message||"The screenshot could not be loaded."));
+ activeCapture=payload;const sources=payload.images||[];if(!sources.length){setStatus("No screenshot data was received.");return;}
+ Promise.all(sources.map(async item=>{const source=typeof item==="string"?item:item.img;const image=new Image();image.src=source;await image.decode();if(typeof item==="string")return image;
+  const rect=item.rect,scale=rect.dpr||1,crop=document.createElement("canvas");crop.width=Math.round(rect.width*scale);crop.height=Math.round(rect.height*scale);
+  crop.getContext("2d").drawImage(image,Math.round(rect.x*scale),Math.round(rect.y*scale),crop.width,crop.height,0,0,crop.width,crop.height);return crop;
+ })).then(items=>{
+  const width=Math.max(...items.map(i=>i.width)),height=items.reduce((sum,i)=>sum+i.height,0);
+  if(width*height>30000000)throw new Error("This capture is too large to edit safely. Try capturing a smaller region or the visible area.");
+  canvas.width=width;canvas.height=height;let y=0;for(const image of items){ctx.drawImage(image,0,y);y+=image.height;}
+  history=[];historyIndex=-1;snapshot();setStatus("Capture ready. Annotate, crop, blur, pixelate or transform your screenshot.");
+ }).catch(error=>setStatus(error.message||"The screenshot could not be loaded."));
 }
-chrome.runtime.onMessage.addListener((message)=>{
-  if(message.type==="EDITOR_INIT")loadCapture(message);
-});
-chrome.runtime.sendMessage({type:"EDITOR_READY"},response=>{
-  if(chrome.runtime.lastError){setStatus("Waiting for capture data…");return;}
-  if(response?.capture)loadCapture(response.capture);
-});
+chrome.runtime.onMessage.addListener(message=>{if(message.type==="EDITOR_INIT")loadCapture(message);});
+chrome.runtime.sendMessage({type:"EDITOR_READY"},response=>{if(chrome.runtime.lastError){setStatus("Waiting for capture data…");return;}if(response?.capture)loadCapture(response.capture);});
 exportButton.addEventListener("click",()=>{
-  if(!canvas.width){setStatus("There is no screenshot to export.");return;}
-  exportButton.disabled=true;setStatus("Preparing your edited export…");
-  const mime=formatSelect.value==="jpeg"?"image/jpeg":"image/png";
-  const image=canvas.toDataURL(mime,0.95);
-  chrome.runtime.sendMessage({type:"EDITOR_EXPORT",image,format:formatSelect.value,title:activeCapture?.title||"PageSnap-capture"},response=>{
-    exportButton.disabled=false;
-    if(chrome.runtime.lastError||!response?.ok)setStatus(response?.error||"Export could not be started.");
-    else setStatus("Export started. Check your Downloads folder.");
-  });
+ if(!canvas.width){setStatus("There is no screenshot to export.");return;}
+ exportButton.disabled=true;setStatus("Preparing your edited export…");const mime=formatSelect.value==="jpeg"?"image/jpeg":"image/png",image=canvas.toDataURL(mime,.95);
+ chrome.runtime.sendMessage({type:"EDITOR_EXPORT",image,format:formatSelect.value,title:activeCapture?.title||"PageSnap-capture"},response=>{
+  exportButton.disabled=false;if(chrome.runtime.lastError||!response?.ok)setStatus(response?.error||"Export could not be started.");else setStatus("Export started. Check your Downloads folder.");
+ });
 });
-copyButton.addEventListener("click",async()=>{if(!canvas.width){setStatus("There is no screenshot to copy.");return;}copyButton.disabled=true;try{const blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("The edited image could not be prepared.")),"image/png"));await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]);setStatus("Edited screenshot copied to the clipboard.");}catch(error){setStatus(error instanceof Error?error.message:"Clipboard access is unavailable.");}finally{copyButton.disabled=false;}});
-
-document.getElementById("resize").addEventListener("click",()=>{
-  if(!canvas.width)return;
-  const width=Number(prompt("New width in pixels:",String(canvas.width)));
-  if(!Number.isInteger(width)||width<1||width>16000){setStatus("Enter a width between 1 and 16000 pixels.");return;}
-  const height=Number(prompt("New height in pixels:",String(canvas.height)));
-  if(!Number.isInteger(height)||height<1||height>16000||width*height>30000000){setStatus("Enter a valid height; the resized image must stay below 30 megapixels.");return;}
-  const source=document.createElement("canvas");source.width=canvas.width;source.height=canvas.height;source.getContext("2d").drawImage(canvas,0,0);
-  canvas.width=width;canvas.height=height;ctx.drawImage(source,0,0,width,height);snapshot();setStatus("Screenshot resized.");
+copyButton.addEventListener("click",async()=>{
+ if(!canvas.width){setStatus("There is no screenshot to copy.");return;}copyButton.disabled=true;
+ try{const blob=await new Promise((resolve,reject)=>canvas.toBlob(v=>v?resolve(v):reject(new Error("Could not prepare image.")),"image/png"));await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]);setStatus("Edited screenshot copied to clipboard.");}
+ catch(error){setStatus(error instanceof Error?error.message:"Clipboard access is unavailable.");}finally{copyButton.disabled=false;}
 });
