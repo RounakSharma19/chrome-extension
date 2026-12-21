@@ -158,7 +158,12 @@ $("rotate-left").addEventListener("click",()=>transformImage("rotate"));$("rotat
 $("flip-horizontal").addEventListener("click",()=>transformImage("h"));$("flip-vertical").addEventListener("click",()=>transformImage("v"));
 document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();restore(historyIndex+(e.shiftKey?1:-1));}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){e.preventDefault();restore(historyIndex+1);}else if(e.key==="Escape"){["text-modal","resize-modal"].forEach(closeModal);if(cropRect)$("cancel-crop").click();}});
 function loadCapture(payload){
- activeCapture=payload;const sources=payload.images||[];if(!sources.length){setStatus("No screenshot data was received.");return;}
+ activeCapture=payload;
+ const initialFormat=["pdf","png","jpeg"].includes(payload.format)?payload.format:"pdf";
+ formatSelect.value=initialFormat;
+ formatLabel.textContent=initialFormat==="pdf"?"PDF document":initialFormat==="png"?"PNG image":"JPEG image";
+ formatMenu.querySelectorAll("[role=option]").forEach(option=>option.setAttribute("aria-selected",String(option.dataset.format===initialFormat)));
+ const sources=payload.images||[];if(!sources.length){setStatus("No screenshot data was received.");return;}
  Promise.all(sources.map(async item=>{const source=typeof item==="string"?item:item.img;const image=new Image();image.src=source;await image.decode();if(typeof item==="string")return image;
   const rect=item.rect,scale=rect.dpr||1,crop=document.createElement("canvas");crop.width=Math.round(rect.width*scale);crop.height=Math.round(rect.height*scale);
   crop.getContext("2d").drawImage(image,Math.round(rect.x*scale),Math.round(rect.y*scale),crop.width,crop.height,0,0,crop.width,crop.height);return crop;
