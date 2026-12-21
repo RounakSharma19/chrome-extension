@@ -21,6 +21,7 @@ function restore(index){
  image.src=history[index];
 }
 function setTool(next){
+ if(cropRect&&baseImage)ctx.putImageData(baseImage,0,0);baseImage=null;cropDrag=null;
  tool=next;document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===tool));
  cropRect=null;cropActions.hidden=true;
  setStatus(({blur:"Drag over the area to blur. Adjust blur strength in the left panel.",pixelate:"Drag over an area to pixelate sensitive details.",crop:"Drag to create a crop. Move it or adjust its corner handles, then apply.",text:"Click the screenshot to place a text annotation."})[tool]||"Selected "+tool+".");
