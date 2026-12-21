@@ -12,7 +12,7 @@
       <button id="redo" class="button secondary" disabled title="Redo (Ctrl+Y)">↷ Redo</button>
       <button id="rotate-left" class="button secondary" title="Rotate left">↶ Rotate</button>
       <button id="rotate-right" class="button secondary" title="Rotate right">↷ Rotate</button>
-      <label class="format-picker">Export as <select id="format"><option value="pdf">PDF</option><option value="png">PNG</option><option value="jpeg">JPEG</option></select></label>
+      <div class="format-picker"><span>EXPORT</span><div class="format-select" id="format-select"><button type="button" class="format-trigger" id="format-trigger" aria-haspopup="listbox" aria-expanded="false"><span id="format-label">PDF document</span><span class="chevron">⌄</span></button><div class="format-menu" id="format-menu" role="listbox" aria-label="Export format" hidden><button type="button" role="option" data-format="pdf" aria-selected="true"><span class="format-icon pdf-icon">PDF</span><span><strong>PDF document</strong><small>Best for sharing & printing</small></span><span class="format-check">✓</span></button><button type="button" role="option" data-format="png" aria-selected="false"><span class="format-icon png-icon">PNG</span><span><strong>PNG image</strong><small>High quality, lossless</small></span><span class="format-check">✓</span></button><button type="button" role="option" data-format="jpeg" aria-selected="false"><span class="format-icon jpg-icon">JPG</span><span><strong>JPEG image</strong><small>Smaller file size</small></span><span class="format-check">✓</span></button></div><select id="format" class="format-native" aria-hidden="true" tabindex="-1"><option value="pdf">PDF</option><option value="png">PNG</option><option value="jpeg">JPEG</option></select></div></div>
       <button id="copy" class="button secondary">Copy image</button><button id="export" class="button primary">Export capture</button>
     </div>
   </header>
@@ -30,14 +30,14 @@
         <button class="tool" data-tool="blur" title="Blur a region">▦ <span>Blur</span></button>
         <button class="tool" data-tool="pixelate" title="Pixelate a region">▩ <span>Pixelate</span></button>
       </div>
-      <p class="tool-heading">EDIT</p>
+      <p class="tool-heading">TRANSFORM</p>
       <div class="tool-grid">
         <button class="tool" data-tool="crop" title="Crop image">⌗ <span>Crop</span></button>
         <button class="tool" id="resize" title="Resize image">↔ <span>Resize</span></button>
         <button class="tool" id="flip-horizontal" title="Flip horizontally">⇋ <span>Flip H</span></button>
         <button class="tool" id="flip-vertical" title="Flip vertically">⇅ <span>Flip V</span></button>
       </div>
-      <div class="tool-options">
+      <p class="tool-heading">QUICK LOOKS</p><div class="filter-grid"><button class="filter-chip" data-filter="none">Original</button><button class="filter-chip" data-filter="grayscale(1)">Mono</button><button class="filter-chip" data-filter="sepia(.75) saturate(1.2)">Vintage</button><button class="filter-chip" data-filter="contrast(1.18) saturate(1.18)">Vivid</button><button class="filter-chip" data-filter="brightness(1.08) saturate(1.12)">Bright</button><button class="filter-chip" data-filter="saturate(.65) sepia(.18)">Soft</button></div><div class="tool-options">
         <label for="color">Colour</label><input id="color" type="color" value="#5b5ce2">
         <label for="size">Stroke size <output id="size-value">4 px</output></label><input id="size" type="range" min="1" max="40" value="4">
         <label for="blur-strength">Blur strength <output id="blur-value">14 px</output></label><input id="blur-strength" type="range" min="2" max="40" value="14">
