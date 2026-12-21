@@ -63,6 +63,7 @@ canvas.addEventListener("pointerup",event=>{
   if(["arrow","rect","ellipse"].includes(tool)){ctx.putImageData(baseImage,0,0);drawShape(start,end,false);}
   if(tool==="blur"){ctx.putImageData(baseImage,0,0);blurRegion(start,end);}
   if(tool==="crop"){
+    ctx.putImageData(baseImage,0,0);
     const x=Math.max(0,Math.min(start.x,end.x)),y=Math.max(0,Math.min(start.y,end.y));
     const w=Math.min(canvas.width-x,Math.abs(end.x-start.x)),h=Math.min(canvas.height-y,Math.abs(end.y-start.y));
     if(w>2&&h>2&&confirm("Crop the screenshot to this selection?")){const data=ctx.getImageData(x,y,w,h);canvas.width=w;canvas.height=h;ctx.putImageData(data,0,0);}
