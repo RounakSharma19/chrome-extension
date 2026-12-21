@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#f6f7fb"/><stop offset="1" stop-color="#e9ecf5"/></linearGradient><filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#1b2340" flood-opacity=".12"/></filter></defs>
+<rect width="1600" height="900" fill="url(#bg)"/>
+<g font-family="Inter,Segoe UI,Arial,sans-serif">
+<rect x="55" y="24" width="440" height="42" rx="21" fill="#5b5ce2"/><text x="275" y="51" fill="white" text-anchor="middle" font-size="19" font-weight="700">POPUP · LIGHT THEME</text>
+<rect x="580" y="24" width="440" height="42" rx="21" fill="#5b5ce2"/><text x="800" y="51" fill="white" text-anchor="middle" font-size="19" font-weight="700">POPUP · DARK THEME</text>
+<rect x="1080" y="24" width="465" height="42" rx="21" fill="#5b5ce2"/><text x="1312" y="51" fill="white" text-anchor="middle" font-size="19" font-weight="700">WELCOME PAGE</text>
+<!-- light popup -->
+<rect x="35" y="88" width="480" height="775" rx="25" fill="#fff" stroke="#e3e6ef" filter="url(#shadow)"/>
+<rect x="60" y="115" width="48" height="48" rx="13" fill="#eeeeff"/><text x="84" y="147" font-size="25" text-anchor="middle" fill="#5b5ce2">▣</text>
+<text x="125" y="137" font-size="23" font-weight="750" fill="#171923">PageSnap</text><text x="125" y="160" font-size="14" fill="#697386">Full Page Screenshot Exporter</text>
+<circle cx="465" cy="139" r="20" fill="#f1f3f8"/><text x="465" y="146" font-size="21" text-anchor="middle" fill="#394150">☾</text>
+<path d="M60 185H490" stroke="#e6e8ef"/>
+<text x="60" y="235" font-size="25" font-weight="750" fill="#171923">Capture this page</text><text x="60" y="265" font-size="15" fill="#697386">Choose an area and export it in your preferred format.</text>
+<text x="60" y="320" font-size="14" font-weight="700" fill="#697386">CAPTURE AREA</text>
+<g><rect x="60" y="340" width="135" height="105" rx="14" fill="#eeeeff" stroke="#5b5ce2" stroke-width="2"/><rect x="207" y="340" width="135" height="105" rx="14" fill="#fff" stroke="#e6e8ef" stroke-width="2"/><rect x="354" y="340" width="135" height="105" rx="14" fill="#fff" stroke="#e6e8ef" stroke-width="2"/>
+<text x="127" y="393" font-size="29" text-anchor="middle" fill="#5b5ce2">▤</text><text x="274" y="393" font-size="29" text-anchor="middle" fill="#5b5ce2">◉</text><text x="421" y="393" font-size="29" text-anchor="middle" fill="#5b5ce2">⌗</text>
+<text x="127" y="426" font-size="15" font-weight="700" text-anchor="middle" fill="#171923">Full page</text><text x="274" y="426" font-size="15" font-weight="700" text-anchor="middle" fill="#171923">Visible area</text><text x="421" y="426" font-size="15" font-weight="700" text-anchor="middle" fill="#171923">Select area</text></g>
+<text x="60" y="495" font-size="14" font-weight="700" fill="#697386">EXPORT FORMAT</text>
+<rect x="60" y="514" width="429" height="54" rx="12" fill="#f1f3f8"/><rect x="62" y="516" width="141" height="50" rx="10" fill="#5b5ce2"/><text x="132" y="548" text-anchor="middle" font-size="17" font-weight="700" fill="white">PDF</text><text x="275" y="548" text-anchor="middle" font-size="17" font-weight="700" fill="#171923">PNG</text><text x="418" y="548" text-anchor="middle" font-size="17" font-weight="700" fill="#171923">JPEG</text>
+<rect x="60" y="590" width="429" height="68" rx="13" fill="#f1f3f8"/><text x="82" y="630" font-size="17" font-weight="650" fill="#171923">Dark mode export</text><rect x="425" y="613" width="43" height="24" rx="12" fill="#aeb4c2"/><circle cx="437" cy="625" r="9" fill="white"/>
+<rect x="60" y="680" width="429" height="62" rx="12" fill="#5b5ce2"/><text x="274" y="719" text-anchor="middle" font-size="19" font-weight="750" fill="white">＋  Start capture</text>
+<text x="60" y="812" font-size="13" fill="#697386">Processed locally on your device</text><text x="420" y="812" font-size="13" font-weight="700" fill="#5b5ce2">Help &amp; tips</text>
+<!-- dark popup -->
+<rect x="555" y="88" width="490" height="775" rx="25" fill="#1a1d27" stroke="#303545" filter="url(#shadow)"/>
+<rect x="580" y="115" width="48" height="48" rx="13" fill="#2b2d49"/><text x="604" y="147" font-size="25" text-anchor="middle" fill="#a1a2ff">▣</text>
+<text x="645" y="137" font-size="23" font-weight="750" fill="#f3f4f8">PageSnap</text><text x="645" y="160" font-size="14" fill="#a1a8b8">Full Page Screenshot Exporter</text>
+<circle cx="995" cy="139" r="20" fill="#232735"/><text x="995" y="146" font-size="21" text-anchor="middle" fill="#f3f4f8">☼</text>
+<path d="M580 185H1020" stroke="#303545"/>
+<text x="580" y="235" font-size="25" font-weight="750" fill="#f3f4f8">Capture this page</text><text x="580" y="265" font-size="15" fill="#a1a8b8">Choose an area and export it in your preferred format.</text>
+<text x="580" y="320" font-size="14" font-weight="700" fill="#a1a8b8">CAPTURE AREA</text>
+<g><rect x="580" y="340" width="135" height="105" rx="14" fill="#2b2d49" stroke="#9293ff" stroke-width="2"/><rect x="727" y="340" width="135" height="105" rx="14" fill="#232735" stroke="#303545" stroke-width="2"/><rect x="874" y="340" width="135" height="105" rx="14" fill="#232735" stroke="#303545" stroke-width="2"/>
+<text x="647" y="393" font-size="29" text-anchor="middle" fill="#a1a2ff">▤</text><text x="794" y="393" font-size="29" text-anchor="middle" fill="#a1a2ff">◉</text><text x="941" y="393" font-size="29" text-anchor="middle" fill="#a1a2ff">⌗</text>
+<text x="647" y="426" font-size="15" font-weight="700" text-anchor="middle" fill="#f3f4f8">Full page</text><text x="794" y="426" font-size="15" font-weight="700" text-anchor="middle" fill="#f3f4f8">Visible area</text><text x="941" y="426" font-size="15" font-weight="700" text-anchor="middle" fill="#f3f4f8">Select area</text></g>
+<text x="580" y="495" font-size="14" font-weight="700" fill="#a1a8b8">EXPORT FORMAT</text>
+<rect x="580" y="514" width="439" height="54" rx="12" fill="#232735"/><rect x="582" y="516" width="144" height="50" rx="10" fill="#5b5ce2"/><text x="654" y="548" text-anchor="middle" font-size="17" font-weight="700" fill="white">PDF</text><text x="800" y="548" text-anchor="middle" font-size="17" font-weight="700" fill="#f3f4f8">PNG</text><text x="945" y="548" text-anchor="middle" font-size="17" font-weight="700" fill="#f3f4f8">JPEG</text>
+<rect x="580" y="590" width="439" height="68" rx="13" fill="#232735"/><text x="602" y="630" font-size="17" font-weight="650" fill="#f3f4f8">Dark mode export</text><rect x="955" y="613" width="43" height="24" rx="12" fill="#4a5264"/><circle cx="968" cy="625" r="9" fill="white"/>
+<rect x="580" y="680" width="439" height="62" rx="12" fill="#5b5ce2"/><text x="800" y="719" text-anchor="middle" font-size="19" font-weight="750" fill="white">＋  Start capture</text>
+<text x="580" y="812" font-size="13" fill="#a1a8b8">Processed locally on your device</text><text x="950" y="812" font-size="13" font-weight="700" fill="#a1a2ff">Help &amp; tips</text>
+<!-- welcome page -->
+<rect x="1080" y="88" width="485" height="775" rx="24" fill="#fff" stroke="#e3e6ef" filter="url(#shadow)"/>
+<rect x="1080" y="88" width="485" height="60" rx="24" fill="#fff"/><text x="1110" y="126" font-size="20" font-weight="750" fill="#171923">▣ PageSnap</text><circle cx="1520" cy="118" r="16" fill="#f1f3f8"/><text x="1520" y="124" text-anchor="middle" font-size="16" fill="#171923">☾</text>
+<rect x="1080" y="148" width="485" height="265" fill="#f6f7fb"/>
+<rect x="1220" y="177" width="205" height="26" rx="13" fill="#eeeeff"/><text x="1322" y="195" text-anchor="middle" font-size="11" font-weight="700" fill="#5b5ce2">● Private by design · Runs locally</text>
+<text x="1322" y="248" text-anchor="middle" font-size="27" font-weight="800" fill="#171923">Capture the whole page.</text><text x="1322" y="282" text-anchor="middle" font-size="27" font-weight="800" fill="#5b5ce2">Keep every detail.</text>
+<text x="1322" y="318" text-anchor="middle" font-size="13" fill="#697386">Capture full webpages, visible areas or selected regions</text><text x="1322" y="339" text-anchor="middle" font-size="13" fill="#697386">and export as PDF, PNG or JPEG.</text>
+<rect x="1170" y="359" width="195" height="42" rx="11" fill="#5b5ce2"/><text x="1267" y="386" text-anchor="middle" font-size="13" font-weight="700" fill="white">View in Chrome Web Store</text><rect x="1375" y="359" width="145" height="42" rx="11" fill="#fff" stroke="#e6e8ef"/><text x="1447" y="386" text-anchor="middle" font-size="13" font-weight="700" fill="#171923">How it works</text>
+<text x="1322" y="455" text-anchor="middle" font-size="22" font-weight="750" fill="#171923">Everything you need to capture</text>
+<g fill="#fff" stroke="#e6e8ef"><rect x="1105" y="477" width="140" height="90" rx="12"/><rect x="1252" y="477" width="140" height="90" rx="12"/><rect x="1399" y="477" width="140" height="90" rx="12"/></g>
+<g fill="#5b5ce2" font-size="20" font-weight="700"><text x="1120" y="512">▤</text><text x="1267" y="512">◉</text><text x="1414" y="512">⌗</text></g>
+<g fill="#171923" font-size="12" font-weight="700"><text x="1120" y="536">Full-page</text><text x="1267" y="536">Visible area</text><text x="1414" y="536">Selected region</text></g>
+<g fill="#697386" font-size="10"><text x="1120" y="552">Capture the entire page</text><text x="1267" y="552">Capture what's on screen</text><text x="1414" y="552">Choose a specific area</text></g>
+<text x="1322" y="615" text-anchor="middle" font-size="22" font-weight="750" fill="#171923">Three simple steps</text>
+<g fill="#fff" stroke="#e6e8ef"><rect x="1105" y="635" width="140" height="88" rx="12"/><rect x="1252" y="635" width="140" height="88" rx="12"/><rect x="1399" y="635" width="140" height="88" rx="12"/></g>
+<g fill="#5b5ce2" font-size="14" font-weight="800"><text x="1120" y="663">01 / CHOOSE</text><text x="1267" y="663">02 / FORMAT</text><text x="1414" y="663">03 / SAVE</text></g>
+<g fill="#171923" font-size="11" font-weight="650"><text x="1120" y="687">Select capture area</text><text x="1267" y="687">Choose export type</text><text x="1414" y="687">Download your file</text></g>
+<text x="1322" y="770" text-anchor="middle" font-size="20" font-weight="750" fill="#171923">Frequently asked questions</text>
+<g fill="#fff" stroke="#e6e8ef"><rect x="1105" y="790" width="434" height="24" rx="6"/><rect x="1105" y="818" width="434" height="24" rx="6"/></g><g fill="#171923" font-size="11"><text x="1118" y="807">Does dark mode change the website?</text><text x="1118" y="835">Where are my screenshots processed?</text></g>
+</g></svg>
