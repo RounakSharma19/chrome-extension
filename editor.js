@@ -13,13 +13,13 @@ let history=[],historyIndex=-1,activeCapture=null;
 function setStatus(message){statusEl.textContent=message;}
 function snapshot(){
   if(!canvas.width||!canvas.height)return;
-  const image=ctx.getImageData(0,0,canvas.width,canvas.height);
+  const image=canvas.toDataURL("image/png");
   history=history.slice(0,historyIndex+1);history.push(image);
-  if(history.length>20)history.shift();
+  if(history.length>10)history.shift();
   historyIndex=history.length-1;syncHistory();
 }
 function syncHistory(){undoButton.disabled=historyIndex<=0;redoButton.disabled=historyIndex>=history.length-1;}
-function restore(index){if(index<0||index>=history.length)return;historyIndex=index;ctx.putImageData(history[index],0,0);syncHistory();}
+function restore(index){if(index<0||index>=history.length)return;const image=new Image();image.onload=()=>{ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0);historyIndex=index;syncHistory();};image.src=history[index];}
 function setTool(next){tool=next;document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===tool));setStatus(tool==="blur"?"Drag over an area to blur it.":tool==="crop"?"Drag to choose the crop area, then confirm.":`Selected ${tool} tool.`);}
 document.querySelectorAll("[data-tool]").forEach(b=>b.addEventListener("click",()=>setTool(b.dataset.tool)));
 undoButton.addEventListener("click",()=>restore(historyIndex-1));
@@ -83,7 +83,7 @@ function loadCapture(payload){
     return crop;
   })).then(items=>{
     const width=Math.max(...items.map(i=>i.width)),height=items.reduce((sum,i)=>sum+i.height,0);
-    if(width*height>100000000)throw new Error("This capture is too large to edit in one canvas.");
+    if(width*height>30000000)throw new Error("This capture is too large to edit safely. Try capturing a smaller region or the visible area.");
     canvas.width=width;canvas.height=height;let y=0;
     for(const image of items){ctx.drawImage(image,0,y);y+=image.height;}
     history=[];historyIndex=-1;snapshot();setStatus("Capture ready. Add annotations, crop or blur regions before exporting.");
