@@ -18,7 +18,7 @@ const formatTrigger=$("format-trigger"),formatMenu=$("format-menu"),formatLabel=
 function closeFormatMenu(){formatMenu.hidden=true;formatTrigger.setAttribute("aria-expanded","false");}
 formatTrigger.addEventListener("click",()=>{const open=formatMenu.hidden;formatMenu.hidden=!open;formatTrigger.setAttribute("aria-expanded",String(open));});
 formatMenu.querySelectorAll("[data-format]").forEach(option=>option.addEventListener("click",()=>{
- const value=option.dataset.format;formatSelect.value=value;formatLabel.textContent=value==="pdf"?"PDF document":value==="png"?"PNG image":"JPEG image";
+ const value=option.dataset.format;formatSelect.value=value;formatLabel.textContent=value==="pdf"?"PDF document":value==="png"?"PNG image":"JPEG image";formatLabel.dataset.formatLabel=value.toUpperCase();
  formatMenu.querySelectorAll("[role=option]").forEach(item=>item.setAttribute("aria-selected",String(item===option)));closeFormatMenu();
 }));
 document.addEventListener("click",e=>{if(!e.target.closest("#format-select"))closeFormatMenu();});
@@ -161,7 +161,7 @@ function loadCapture(payload){
  activeCapture=payload;
  const initialFormat=["pdf","png","jpeg"].includes(payload.format)?payload.format:"pdf";
  formatSelect.value=initialFormat;
- formatLabel.textContent=initialFormat==="pdf"?"PDF document":initialFormat==="png"?"PNG image":"JPEG image";
+ formatLabel.textContent=initialFormat==="pdf"?"PDF document":initialFormat==="png"?"PNG image":"JPEG image";formatLabel.dataset.formatLabel=initialFormat.toUpperCase();
  formatMenu.querySelectorAll("[role=option]").forEach(option=>option.setAttribute("aria-selected",String(option.dataset.format===initialFormat)));
  const sources=payload.images||[];if(!sources.length){setStatus("No screenshot data was received.");return;}
  Promise.all(sources.map(async item=>{const source=typeof item==="string"?item:item.img;const image=new Image();image.src=source;await image.decode();if(typeof item==="string")return image;
