@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PageSnap Editor</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="PageSnap"><span class="brand-mark">P</span><span>PageSnap <small>Screenshot editor</small></span></a>
+    <div class="top-actions">
+      <button id="undo" class="button secondary" disabled>↶ Undo</button>
+      <button id="redo" class="button secondary" disabled>↷ Redo</button>
+      <label class="format-picker">Export as <select id="format"><option value="pdf">PDF</option><option value="png">PNG</option><option value="jpeg">JPEG</option></select></label>
+      <button id="export" class="button primary">Export capture</button>
+    </div>
+  </header>
+  <main>
+    <aside class="tools" aria-label="Editing tools">
+      <p class="tool-heading">ANNOTATE</p>
+      <button class="tool active" data-tool="pen" title="Freehand pen">✎ <span>Pen</span></button>
+      <button class="tool" data-tool="highlight" title="Highlight">▰ <span>Highlight</span></button>
+      <button class="tool" data-tool="arrow" title="Arrow">↗ <span>Arrow</span></button>
+      <button class="tool" data-tool="rect" title="Rectangle">▱ <span>Rectangle</span></button>
+      <button class="tool" data-tool="ellipse" title="Ellipse">◯ <span>Ellipse</span></button>
+      <button class="tool" data-tool="text" title="Text annotation">T <span>Text</span></button>
+      <button class="tool" data-tool="blur" title="Blur region">▦ <span>Blur</span></button>
+      <p class="tool-heading">EDIT</p>
+      <button class="tool" data-tool="crop" title="Crop image">⌗ <span>Crop</span></button>
+      <div class="tool-options">
+        <label>Color <input id="color" type="color" value="#5b5ce2"></label>
+        <label>Size <input id="size" type="range" min="2" max="24" value="4"></label>
+      </div>
+      <p id="editor-status" class="status" role="status">Preparing your capture…</p>
+    </aside>
+    <section class="workspace">
+      <div class="canvas-wrap" id="canvas-wrap"><canvas id="canvas" aria-label="Screenshot editing canvas"></canvas></div>
+      <p class="hint">Choose a tool, then draw on the screenshot. Your edits stay on this device.</p>
+    </section>
+  </main>
+  <script src="editor.js"></script>
+</body>
+</html>
