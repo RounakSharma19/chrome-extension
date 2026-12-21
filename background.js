@@ -75,8 +75,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendResponse({ ok: false, error });
         return;
       }
-      await openEditor([{ img: image, rect: message.rect }], true);
-      sendResponse({ ok: true });
+      try {
+        await openEditor([{ img: image, rect: message.rect }], true);
+        sendResponse({ ok: true });
+      } catch (error) {
+        sendResponse({ ok: false, error: error instanceof Error ? error.message : "The editor could not be opened." });
+      }
     });
     return true;
   }
