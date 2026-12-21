@@ -6,6 +6,7 @@ chrome.runtime.onInstalled.addListener((details) => {
 });
 
 let cancelled = false;
+let pendingEditorCapture = null;
 let activeExport = {
   title: "capture",
   format: "pdf",
@@ -13,6 +14,24 @@ let activeExport = {
 };
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.type === "EDITOR_READY") {
+    sendResponse({ capture: pendingEditorCapture });
+    pendingEditorCapture = null;
+    return false;
+  }
+
+  if (message.type === "EDITOR_EXPORT") {
+    activeExport = {
+      ...activeExport,
+      title: message.title || activeExport.title,
+      format: ["pdf", "png", "jpeg"].includes(message.format) ? message.format : activeExport.format
+    };
+    void openOffscreen([message.image], false).then(() => sendResponse({ ok: true })).catch((error) => {
+      sendResponse({ ok: false, error: error instanceof Error ? error.message : "Export could not start." });
+    });
+    return true;
+  }
+
   if (message.type === "START_CAPTURE") {
     void startCapture(message, sendResponse);
     return true;
@@ -46,7 +65,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         notifyCaptureError("Chrome could not capture the selected area.");
         return;
       }
-      await openOffscreen([{ img: image, rect: message.rect }], true);
+      await openEditor([{ img: image, rect: message.rect }], true);
     });
     return false;
   }
@@ -57,7 +76,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === "CAPTURE_COMPLETE") {
-    void openOffscreen(message.images, false);
+    void openEditor(message.images, false);
     return false;
   }
 
@@ -108,7 +127,7 @@ async function startCapture(message, sendResponse) {
     if (message.mode === "visible") {
       const tab = await chrome.tabs.get(tabId);
       const image = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
-      await openOffscreen([image], false);
+      await openEditor([image], false);
       sendResponse({ ok: true });
       return;
     }
@@ -121,6 +140,28 @@ async function startCapture(message, sendResponse) {
     const reason = error instanceof Error ? error.message : "Chrome could not start capture.";
     sendResponse({ ok: false, error: reason });
     notifyCaptureError(reason);
+  }
+}
+
+async function openEditor(images, isSelection) {
+  if (!Array.isArray(images) || images.length === 0) {
+    notifyCaptureError("No screenshot images were captured.");
+    return;
+  }
+
+  pendingEditorCapture = {
+    images,
+    isSelection,
+    title: activeExport.title,
+    format: activeExport.format,
+    darkMode: activeExport.darkMode
+  };
+
+  try {
+    await chrome.tabs.create({ url: chrome.runtime.getURL("editor.html"), active: true });
+  } catch (error) {
+    pendingEditorCapture = null;
+    notifyCaptureError(error instanceof Error ? error.message : "The screenshot editor could not be opened.");
   }
 }
 
