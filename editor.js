@@ -131,7 +131,7 @@ $("apply-resize").addEventListener("click",()=>{
 function transformImage(kind){
  if(!canvas.width)return;const old=document.createElement("canvas");old.width=canvas.width;old.height=canvas.height;old.getContext("2d").drawImage(canvas,0,0);
  if(kind==="rotate"){canvas.width=old.height;canvas.height=old.width;ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(-Math.PI/2);ctx.drawImage(old,-old.width/2,-old.height/2);}
- else{ctx.save();ctx.translate(kind==="h"?canvas.width:0,kind==="v"?canvas.height:0);ctx.scale(kind==="h"?-1:1,kind==="v"?-1:1);ctx.drawImage(old,0,0);ctx.restore();}
+ else{ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();ctx.translate(kind==="h"?canvas.width:0,kind==="v"?canvas.height:0);ctx.scale(kind==="h"?-1:1,kind==="v"?-1:1);ctx.drawImage(old,0,0);ctx.restore();}
  snapshot();setStatus(kind==="rotate"?"Rotated screenshot 90 degrees.":"Flipped screenshot.");
 }
 $("rotate-left").addEventListener("click",()=>transformImage("rotate"));$("rotate-right").addEventListener("click",()=>{if(!canvas.width)return;const old=document.createElement("canvas");old.width=canvas.width;old.height=canvas.height;old.getContext("2d").drawImage(canvas,0,0);canvas.width=old.height;canvas.height=old.width;ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(Math.PI/2);ctx.drawImage(old,-old.width/2,-old.height/2);snapshot();setStatus("Rotated screenshot 90 degrees.");});
