@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Full Page Screenshot Exporter",
-  "version": "1.0.3",
-  "description": "Capture full webpages, visible areas, or selected regions and export locally as PDF, PNG, or JPEG.",
+  "name": "PageSnap",
+  "version": "1.0.4",
+  "description": "Capture full webpages, visible areas, and selected regions. Export locally as PDF, PNG, or JPEG.",
   "permissions": [
     "activeTab",
     "scripting",
