@@ -20,7 +20,7 @@ function snapshot(){
   historyIndex=history.length-1;syncHistory();
 }
 function syncHistory(){undoButton.disabled=historyIndex<=0;redoButton.disabled=historyIndex>=history.length-1;}
-function restore(index){if(index<0||index>=history.length)return;const image=new Image();image.onload=()=>{ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0);historyIndex=index;syncHistory();};image.src=history[index];}
+function restore(index){if(index<0||index>=history.length)return;const image=new Image();image.onload=()=>{canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;ctx.drawImage(image,0,0);historyIndex=index;syncHistory();};image.src=history[index];}
 function setTool(next){tool=next;document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===tool));setStatus(tool==="blur"?"Drag over an area to blur it.":tool==="crop"?"Drag to choose the crop area, then confirm.":`Selected ${tool} tool.`);}
 document.querySelectorAll("[data-tool]").forEach(b=>b.addEventListener("click",()=>setTool(b.dataset.tool)));
 undoButton.addEventListener("click",()=>restore(historyIndex-1));
@@ -110,3 +110,13 @@ exportButton.addEventListener("click",()=>{
   });
 });
 copyButton.addEventListener("click",async()=>{if(!canvas.width){setStatus("There is no screenshot to copy.");return;}copyButton.disabled=true;try{const blob=await new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("The edited image could not be prepared.")),"image/png"));await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]);setStatus("Edited screenshot copied to the clipboard.");}catch(error){setStatus(error instanceof Error?error.message:"Clipboard access is unavailable.");}finally{copyButton.disabled=false;}});
+
+document.getElementById("resize").addEventListener("click",()=>{
+  if(!canvas.width)return;
+  const width=Number(prompt("New width in pixels:",String(canvas.width)));
+  if(!Number.isInteger(width)||width<1||width>16000){setStatus("Enter a width between 1 and 16000 pixels.");return;}
+  const height=Number(prompt("New height in pixels:",String(canvas.height)));
+  if(!Number.isInteger(height)||height<1||height>16000||width*height>30000000){setStatus("Enter a valid height; the resized image must stay below 30 megapixels.");return;}
+  const source=document.createElement("canvas");source.width=canvas.width;source.height=canvas.height;source.getContext("2d").drawImage(canvas,0,0);
+  canvas.width=width;canvas.height=height;ctx.drawImage(source,0,0,width,height);snapshot();setStatus("Screenshot resized.");
+});
