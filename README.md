@@ -5,6 +5,7 @@ A Manifest V3 Chrome extension for capturing webpages, editing screenshots with 
 ## Features
 
 - Screenshot editor with pen, highlighter, arrows, rectangles, ellipses, and text annotations.
+- Copy edited screenshots to the clipboard.
 - Manual blur tool for hiding sensitive regions.
 - Crop screenshots before export.
 - Undo and redo editing actions.
@@ -26,6 +27,7 @@ The extension uses the `activeTab` permission. Chrome grants temporary access to
 | `offscreen` | Process captured images and create export files outside the service worker. |
 | `downloads` | Save the PDF, PNG, or JPEG file selected by the user. |
 | `storage` | Remember the user's dark-mode preference. |
+| `clipboardWrite` | Copy an edited screenshot to the clipboard when the user clicks Copy image. |
 
 No host permissions are declared. There are no remotely hosted scripts, analytics, tracking, or upload endpoints.
 
