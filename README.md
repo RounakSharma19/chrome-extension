@@ -1,9 +1,13 @@
-# Full Page Screenshot Exporter
+# PageSnap
 
-A Manifest V3 Chrome extension for capturing a full webpage, the visible viewport, or a user-selected region and exporting the result as PDF, PNG, or JPEG.
+A Manifest V3 Chrome extension for capturing webpages, editing screenshots with annotations and redaction, and exporting results as PDF, PNG, or JPEG.
 
 ## Features
 
+- Screenshot editor with pen, highlighter, arrows, rectangles, ellipses, and text annotations.
+- Manual blur tool for hiding sensitive regions.
+- Crop screenshots before export.
+- Undo and redo editing actions.
 - Full-page capture using user-initiated scrolling and viewport captures.
 - Visible viewport capture.
 - User-selected region capture.
@@ -47,6 +51,7 @@ Upload a ZIP containing the extension files at the root of the archive. Do not i
 - `background.js`
 - `offscreen.html` and `offscreen.js`
 - `popup.html`, `popup.js`, and `popup-card.html`
+- `editor.html`, `editor.css`, and `editor.js`
 - `welcome.html`, `welcome.js`, and `welcome-sections.html`
 - `jspdf.umd.min.js`
 - `icons/`
