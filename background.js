@@ -170,16 +170,14 @@ async function openEditor(images, isSelection) {
   };
 
   try {
-    await new Promise(async (resolve, reject) => {
-      editorReadyResolve = resolve;
-      try {
-        const tab = await chrome.tabs.create({ url: chrome.runtime.getURL("editor.html"), active: true });
-        if (!tab?.id) throw new Error("The screenshot editor tab could not be created.");
-      } catch (error) {
-        editorReadyResolve = null;
-        reject(error);
-      }
+    let resolveReady;
+    const readyPromise = new Promise((resolve) => {
+      resolveReady = resolve;
     });
+    editorReadyResolve = resolveReady;
+    const tab = await chrome.tabs.create({ url: chrome.runtime.getURL("editor.html"), active: true });
+    if (!tab?.id) throw new Error("The screenshot editor tab could not be created.");
+    await readyPromise;
   } catch (error) {
     pendingEditorCapture = null;
     notifyCaptureError(error instanceof Error ? error.message : "The screenshot editor could not be opened.");
