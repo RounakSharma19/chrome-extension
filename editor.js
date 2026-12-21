@@ -8,6 +8,11 @@ const blurInput=document.getElementById("blur-strength"),cropActions=document.ge
 let tool="pen",drawing=false,start=null,last=null,baseImage=null,history=[],historyIndex=-1,activeCapture=null;
 let cropRect=null,cropDrag=null,textPoint=null;
 const $=id=>document.getElementById(id);
+const themeButton=$("editor-theme");
+function applyEditorTheme(theme){document.body.dataset.theme=theme==="dark"?"dark":"light";themeButton.textContent=theme==="dark"?"☼ Light":"◐ Dark";themeButton.setAttribute("aria-label",theme==="dark"?"Switch to light theme":"Switch to dark theme");}
+chrome.storage.sync.get("uiTheme",result=>applyEditorTheme(result.uiTheme||"light"));
+themeButton.addEventListener("click",()=>{const next=document.body.dataset.theme==="dark"?"light":"dark";applyEditorTheme(next);chrome.storage.sync.set({uiTheme:next});});
+
 function setStatus(message){statusEl.textContent=message;}
 const formatTrigger=$("format-trigger"),formatMenu=$("format-menu"),formatLabel=$("format-label");
 function closeFormatMenu(){formatMenu.hidden=true;formatTrigger.setAttribute("aria-expanded","false");}
