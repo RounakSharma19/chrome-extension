@@ -4,7 +4,7 @@ const statusEl=document.getElementById("editor-status");
 const undoButton=document.getElementById("undo"),redoButton=document.getElementById("redo");
 const exportButton=document.getElementById("export"),copyButton=document.getElementById("copy");
 const formatSelect=document.getElementById("format"),colorInput=document.getElementById("color"),sizeInput=document.getElementById("size");
-const blurInput=document.getElementById("blur-strength"),cropActions=document.getElementById("crop-actions");
+const blurInput=document.getElementById("blur-strength");
 let tool="pen",drawing=false,start=null,last=null,baseImage=null,history=[],historyIndex=-1,activeCapture=null;
 let cropRect=null,cropDrag=null,textPoint=null;
 const $=id=>document.getElementById(id);
