@@ -1,9 +1,14 @@
-# Full Page Screenshot Exporter
+# Zenvora
 
-A Manifest V3 Chrome extension for capturing a full webpage, the visible viewport, or a user-selected region and exporting the result as PDF, PNG, or JPEG.
+A Manifest V3 Chrome extension for capturing webpages, editing screenshots with annotations and redaction, and exporting results as PDF, PNG, or JPEG.
 
 ## Features
 
+- Screenshot editor with pen, highlighter, arrows, rectangles, ellipses, and text annotations.
+- Copy edited screenshots to the clipboard.
+- Manual blur tool for hiding sensitive regions.
+- Crop screenshots before export.
+- Undo and redo editing actions.
 - Full-page capture using user-initiated scrolling and viewport captures.
 - Visible viewport capture.
 - User-selected region capture.
@@ -22,6 +27,7 @@ The extension uses the `activeTab` permission. Chrome grants temporary access to
 | `offscreen` | Process captured images and create export files outside the service worker. |
 | `downloads` | Save the PDF, PNG, or JPEG file selected by the user. |
 | `storage` | Remember the user's dark-mode preference. |
+| `clipboardWrite` | Copy an edited screenshot to the clipboard when the user clicks Copy image. |
 
 No host permissions are declared. There are no remotely hosted scripts, analytics, tracking, or upload endpoints.
 
@@ -47,6 +53,7 @@ Upload a ZIP containing the extension files at the root of the archive. Do not i
 - `background.js`
 - `offscreen.html` and `offscreen.js`
 - `popup.html`, `popup.js`, and `popup-card.html`
+- `editor.html`, `editor.css`, and `editor.js`
 - `welcome.html`, `welcome.js`, and `welcome-sections.html`
 - `jspdf.umd.min.js`
 - `icons/`

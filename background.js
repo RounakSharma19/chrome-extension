@@ -6,6 +6,8 @@ chrome.runtime.onInstalled.addListener((details) => {
 });
 
 let cancelled = false;
+let pendingEditorCapture = null;
+let editorReadyResolve = null;
 let activeExport = {
   title: "capture",
   format: "pdf",
@@ -13,6 +15,28 @@ let activeExport = {
 };
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.type === "EDITOR_READY") {
+    sendResponse({ capture: pendingEditorCapture });
+    pendingEditorCapture = null;
+    if (editorReadyResolve) {
+      editorReadyResolve();
+      editorReadyResolve = null;
+    }
+    return false;
+  }
+
+  if (message.type === "EDITOR_EXPORT") {
+    activeExport = {
+      ...activeExport,
+      title: message.title || activeExport.title,
+      format: ["pdf", "png", "jpeg"].includes(message.format) ? message.format : activeExport.format
+    };
+    void openOffscreen([message.image], false).then(() => sendResponse({ ok: true })).catch((error) => {
+      sendResponse({ ok: false, error: error instanceof Error ? error.message : "Export could not start." });
+    });
+    return true;
+  }
+
   if (message.type === "START_CAPTURE") {
     void startCapture(message, sendResponse);
     return true;
@@ -40,15 +64,25 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === "SELECTION_DONE") {
-    if (!sender.tab?.windowId) return false;
+    if (!sender.tab?.windowId) {
+      sendResponse({ ok: false, error: "The active browser tab is unavailable." });
+      return false;
+    }
     chrome.tabs.captureVisibleTab(sender.tab.windowId, { format: "png" }, async (image) => {
       if (chrome.runtime.lastError || !image) {
-        notifyCaptureError("Chrome could not capture the selected area.");
+        const error = "Chrome could not capture the selected area.";
+        notifyCaptureError(error);
+        sendResponse({ ok: false, error });
         return;
       }
-      await openOffscreen([{ img: image, rect: message.rect }], true);
+      try {
+        await openEditor([{ img: image, rect: message.rect }], true);
+        sendResponse({ ok: true });
+      } catch (error) {
+        sendResponse({ ok: false, error: error instanceof Error ? error.message : "The editor could not be opened." });
+      }
     });
-    return false;
+    return true;
   }
 
   if (message.type === "PROGRESS") {
@@ -57,8 +91,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === "CAPTURE_COMPLETE") {
-    void openOffscreen(message.images, false);
-    return false;
+    void openEditor(message.images, false).then(() => sendResponse({ ok: true })).catch((error) => {
+      sendResponse({ ok: false, error: error instanceof Error ? error.message : "The editor could not be opened." });
+    });
+    return true;
   }
 
   if (message.type === "DOWNLOAD") {
@@ -108,7 +144,7 @@ async function startCapture(message, sendResponse) {
     if (message.mode === "visible") {
       const tab = await chrome.tabs.get(tabId);
       const image = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
-      await openOffscreen([image], false);
+      await openEditor([image], false);
       sendResponse({ ok: true });
       return;
     }
@@ -121,6 +157,35 @@ async function startCapture(message, sendResponse) {
     const reason = error instanceof Error ? error.message : "Chrome could not start capture.";
     sendResponse({ ok: false, error: reason });
     notifyCaptureError(reason);
+  }
+}
+
+async function openEditor(images, isSelection) {
+  if (!Array.isArray(images) || images.length === 0) {
+    throw new Error("No screenshot images were captured.");
+  }
+
+  pendingEditorCapture = {
+    images,
+    isSelection,
+    title: activeExport.title,
+    format: activeExport.format,
+    darkMode: activeExport.darkMode
+  };
+
+  try {
+    let resolveReady;
+    const readyPromise = new Promise((resolve) => {
+      resolveReady = resolve;
+    });
+    editorReadyResolve = resolveReady;
+    const tab = await chrome.tabs.create({ url: chrome.runtime.getURL("editor.html"), active: true });
+    if (!tab?.id) throw new Error("The screenshot editor tab could not be created.");
+    await readyPromise;
+  } catch (error) {
+    pendingEditorCapture = null;
+    notifyCaptureError(error instanceof Error ? error.message : "The screenshot editor could not be opened.");
+    throw error;
   }
 }
 
