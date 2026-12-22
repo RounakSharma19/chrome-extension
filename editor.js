@@ -179,7 +179,7 @@ chrome.runtime.sendMessage({type:"EDITOR_READY"},response=>{if(chrome.runtime.la
 exportButton.addEventListener("click",()=>{
  if(!canvas.width){setStatus("There is no screenshot to export.");return;}
  exportButton.disabled=true;setStatus("Preparing your edited export…");const mime=formatSelect.value==="jpeg"?"image/jpeg":"image/png",image=canvas.toDataURL(mime,.95);
- chrome.runtime.sendMessage({type:"EDITOR_EXPORT",image,format:formatSelect.value,title:activeCapture?.title||"PageSnap-capture"},response=>{
+ chrome.runtime.sendMessage({type:"EDITOR_EXPORT",image,format:formatSelect.value,title:activeCapture?.title||"Zenvora-capture"},response=>{
   exportButton.disabled=false;if(chrome.runtime.lastError||!response?.ok)setStatus(response?.error||"Export could not be started.");else setStatus("Export started. Check your Downloads folder.");
  });
 });
