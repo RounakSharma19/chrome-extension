@@ -38,7 +38,7 @@
         <button class="tool" id="flip-vertical" title="Flip vertically">⇅ <span>Flip V</span></button>
       </div>
       <p class="tool-heading">QUICK LOOKS</p><div class="filter-grid"><button class="filter-chip" data-filter="none">Original</button><button class="filter-chip" data-filter="grayscale(1)">Mono</button><button class="filter-chip" data-filter="sepia(.75) saturate(1.2)">Vintage</button><button class="filter-chip" data-filter="contrast(1.18) saturate(1.18)">Vivid</button><button class="filter-chip" data-filter="brightness(1.08) saturate(1.12)">Bright</button><button class="filter-chip" data-filter="saturate(.65) sepia(.18)">Soft</button></div><div class="tool-options">
-        <label for="color">Colour</label><input id="color" type="color" value="#5b5ce2">
+        <label for="color">Colour</label><input id="color" type="color" value="#7657f6">
         <label for="size">Stroke size <output id="size-value">4 px</output></label><input id="size" type="range" min="1" max="40" value="4">
         <label for="blur-strength">Blur strength <output id="blur-value">14 px</output></label><input id="blur-strength" type="range" min="2" max="40" value="14">
         <label for="font-size">Text size</label><input id="font-size" type="number" min="8" max="160" value="28">
@@ -55,7 +55,7 @@
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="text-title">
       <div class="modal-heading"><div><h2 id="text-title">Add text</h2><p>Enter your annotation and choose its style.</p></div><button class="icon-button" data-close="text-modal" aria-label="Close">×</button></div>
       <label>Text<textarea id="annotation-text" rows="3" placeholder="Type your annotation…"></textarea></label>
-      <div class="modal-fields"><label>Font size<input id="modal-font-size" type="number" min="8" max="160" value="28"></label><label>Colour<input id="modal-text-color" type="color" value="#5b5ce2"></label><label>Style<select id="text-style"><option value="normal">Regular</option><option value="bold">Bold</option><option value="italic">Italic</option><option value="bold italic">Bold italic</option></select></label></div>
+      <div class="modal-fields"><label>Font size<input id="modal-font-size" type="number" min="8" max="160" value="28"></label><label>Colour<input id="modal-text-color" type="color" value="#7657f6"></label><label>Style<select id="text-style"><option value="normal">Regular</option><option value="bold">Bold</option><option value="italic">Italic</option><option value="bold italic">Bold italic</option></select></label></div>
       <div class="modal-actions"><button class="button secondary" data-close="text-modal">Cancel</button><button id="apply-text" class="button primary">Place text</button></div>
     </section>
   </div>
