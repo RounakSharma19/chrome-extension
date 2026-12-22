@@ -1,8 +1,8 @@
-# Privacy Policy – Full Page Screenshot Exporter
+# Privacy Policy – Zenvora
 
 **Last updated:** December 19, 2026
 
-Full Page Screenshot Exporter processes screenshots locally in the user's browser. It does not send captured webpage content, screenshots, browsing history, or personal information to the developer or to any analytics or advertising service.
+Zenvora processes screenshots locally in the user's browser. It does not send captured webpage content, screenshots, browsing history, or personal information to the developer or to any analytics or advertising service.
 
 ## Information accessed and processed
 
