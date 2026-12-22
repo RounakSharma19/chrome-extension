@@ -16,13 +16,13 @@ The extension does not operate a backend service and does not upload page conten
 
 ## Permissions
 
-- **activeTab:** temporary access to the tab the user explicitly chooses to capture.
-- **scripting:** run the capture routine in the temporarily authorized tab.
+- **activeTab:** grants temporary access to the current tab after the user invokes Zenvora, allowing the requested screenshot capture without persistent access to all websites.
+- **scripting:** runs the capture routine in the temporarily authorized active tab.
 - **offscreen:** process images and generate export files using local browser APIs.
 - **downloads:** save the file the user requested.
 - **storage:** save the dark-mode preference locally in Chrome extension storage.
 
-The extension does not request persistent host permissions for all websites.
+Zenvora does not request broad or persistent host permissions. It relies on Chrome's temporary `activeTab` permission, which is granted after the user invokes the extension, to access the selected tab for the requested capture.
 
 ## User control
 
