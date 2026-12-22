@@ -37,13 +37,13 @@ function snapshot(){
 function syncHistory(){undoButton.disabled=historyIndex<=0;redoButton.disabled=historyIndex>=history.length-1;}
 function restore(index){
  if(index<0||index>=history.length)return;const image=new Image();
- image.onload=()=>{canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;ctx.drawImage(image,0,0);historyIndex=index;cropRect=null;cropActions.hidden=true;syncHistory();};
+ image.onload=()=>{canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;ctx.drawImage(image,0,0);historyIndex=index;cropRect=null;syncHistory();};
  image.src=history[index];
 }
 function setTool(next){
  if(cropRect&&baseImage)ctx.putImageData(baseImage,0,0);baseImage=null;cropDrag=null;
  tool=next;document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===tool));
- cropRect=null;cropActions.hidden=true;
+ cropRect=null;
  setStatus(({blur:"Drag over the area to blur. Adjust blur strength in the left panel.",pixelate:"Drag over an area to pixelate sensitive details.",crop:"Drag to create a crop. Move it or adjust its corner handles, then apply.",text:"Click the screenshot to place a text annotation."})[tool]||"Selected "+tool+".");
 }
 document.querySelectorAll("[data-tool]").forEach(b=>b.addEventListener("click",()=>setTool(b.dataset.tool)));
@@ -90,11 +90,8 @@ canvas.addEventListener("pointerdown",e=>{
  if(!canvas.width)return;const p=point(e);
  if(tool==="text"){textPoint=p;$("annotation-text").value="";$("modal-font-size").value=$("font-size").value; $("modal-text-color").value=colorInput.value;showModal("text-modal");return;}
  if(tool==="crop"){
-  if(!baseImage)baseImage=ctx.getImageData(0,0,canvas.width,canvas.height);
-  const hit=cropHit(p);
-  if(hit){cropDrag={kind:hit,point:p,original:{...cropRect}};}
-  else{cropRect={x:p.x,y:p.y,w:0,h:0};cropDrag={kind:"new",point:p};}
-  drawing=true;canvas.setPointerCapture(e.pointerId);drawCropOverlay();cropActions.hidden=false;return;
+  baseImage=ctx.getImageData(0,0,canvas.width,canvas.height);cropRect={x:p.x,y:p.y,w:0,h:0};cropDrag={kind:"new",point:p};
+  drawing=true;canvas.setPointerCapture(e.pointerId);drawCropOverlay();return;
  }
  start=p;last=p;drawing=true;canvas.setPointerCapture(e.pointerId);baseImage=ctx.getImageData(0,0,canvas.width,canvas.height);
 });
@@ -117,19 +114,13 @@ canvas.addEventListener("pointermove",e=>{
 });
 function finishPointer(e){
  if(!drawing)return;drawing=false;const end=point(e);
- if(tool==="crop"){cropDrag=null;return;}
+ if(tool==="crop"){cropDrag=null;if(cropRect&&cropRect.w>=3&&cropRect.h>=3){const r=cropRect,x=Math.max(0,Math.round(r.x)),y=Math.max(0,Math.round(r.y)),w=Math.min(canvas.width-x,Math.round(r.w)),h=Math.min(canvas.height-y,Math.round(r.h));const data=ctx.getImageData(x,y,w,h);canvas.width=w;canvas.height=h;ctx.putImageData(data,0,0);snapshot();setStatus("Crop applied. You can undo it at any time.");}else if(baseImage){ctx.putImageData(baseImage,0,0);setStatus("Drag across a larger area to crop.");}cropRect=null;baseImage=null;return;}
  if(["arrow","line","rect","ellipse"].includes(tool)){ctx.putImageData(baseImage,0,0);drawShape(start,end);}
  if(tool==="blur"||tool==="pixelate"){ctx.putImageData(baseImage,0,0);const r=normalized(start,end);if(r.w>3&&r.h>3){if(tool==="blur")applyBlur(r);else applyPixelate(r);}}
  if(tool==="pen"||tool==="highlight"||["arrow","line","rect","ellipse","blur","pixelate"].includes(tool))snapshot();
  start=null;last=null;baseImage=null;
 }
-canvas.addEventListener("pointerup",finishPointer);canvas.addEventListener("pointercancel",()=>{if(baseImage)ctx.putImageData(baseImage,0,0);drawing=false;start=null;cropDrag=null;});
-$("apply-crop").addEventListener("click",()=>{
- if(!cropRect||cropRect.w<3||cropRect.h<3){setStatus("Select a larger crop area first.");return;}
- const r=cropRect,x=Math.round(r.x),y=Math.round(r.y),w=Math.round(r.w),h=Math.round(r.h),data=ctx.getImageData(x,y,w,h);
- canvas.width=w;canvas.height=h;ctx.putImageData(data,0,0);cropRect=null;baseImage=null;cropActions.hidden=true;snapshot();setStatus("Crop applied. You can undo it at any time.");
-});
-$("cancel-crop").addEventListener("click",()=>{if(baseImage)ctx.putImageData(baseImage,0,0);cropRect=null;baseImage=null;cropDrag=null;cropActions.hidden=true;setStatus("Crop cancelled.");});
+canvas.addEventListener("pointerup",finishPointer);canvas.addEventListener("pointercancel",()=>{if(baseImage)ctx.putImageData(baseImage,0,0);drawing=false;start=null;cropDrag=null;cropRect=null;baseImage=null;});
 $("apply-text").addEventListener("click",()=>{
  const value=$("annotation-text").value.trim();if(!value){$("annotation-text").focus();return;}
  const size=Math.max(8,Math.min(160,Number($("modal-font-size").value)||28)),style=$("text-style").value;
@@ -156,7 +147,7 @@ function transformImage(kind){
 }
 $("rotate-left").addEventListener("click",()=>transformImage("rotate"));$("rotate-right").addEventListener("click",()=>{if(!canvas.width)return;const old=document.createElement("canvas");old.width=canvas.width;old.height=canvas.height;old.getContext("2d").drawImage(canvas,0,0);canvas.width=old.height;canvas.height=old.width;ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(Math.PI/2);ctx.drawImage(old,-old.width/2,-old.height/2);snapshot();setStatus("Rotated screenshot 90 degrees.");});
 $("flip-horizontal").addEventListener("click",()=>transformImage("h"));$("flip-vertical").addEventListener("click",()=>transformImage("v"));
-document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();restore(historyIndex+(e.shiftKey?1:-1));}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){e.preventDefault();restore(historyIndex+1);}else if(e.key==="Escape"){["text-modal","resize-modal"].forEach(closeModal);if(cropRect)$("cancel-crop").click();}});
+document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();restore(historyIndex+(e.shiftKey?1:-1));}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){e.preventDefault();restore(historyIndex+1);}else if(e.key==="Escape"){["text-modal","resize-modal"].forEach(closeModal);if(cropRect){if(baseImage)ctx.putImageData(baseImage,0,0);cropRect=null;baseImage=null;cropDrag=null;}}});
 function loadCapture(payload){
  activeCapture=payload;
  const initialFormat=["pdf","png","jpeg"].includes(payload.format)?payload.format:"pdf";
