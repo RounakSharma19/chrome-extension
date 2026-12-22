@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "PageSnap",
+  "name": "Zenvora",
   "version": "1.1.0",
   "description": "Capture full webpages, visible areas, and selected regions. Export locally as PDF, PNG, or JPEG.",
   "permissions": [

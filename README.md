@@ -1,4 +1,4 @@
-# PageSnap
+# Zenvora
 
 A Manifest V3 Chrome extension for capturing webpages, editing screenshots with annotations and redaction, and exporting results as PDF, PNG, or JPEG.
 
