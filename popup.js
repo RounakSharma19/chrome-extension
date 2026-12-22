@@ -62,7 +62,7 @@ function initPopup() {
         throw new Error("Chrome protects this page from extensions. Open a regular website (https:// or http://) and try again.");
       }
       if (pageUrl.startsWith("file:")) {
-        throw new Error("To capture local files, open chrome://extensions, find PageSnap, open Details, and enable Allow access to file URLs.");
+        throw new Error("To capture local files, open chrome://extensions, find Zenvora, open Details, and enable Allow access to file URLs.");
       }
       const response = await chrome.runtime.sendMessage({ type: "START_CAPTURE", tabId: tab.id, title: tab.title || "capture", format: selectedFormat, mode: selectedMode, darkMode: darkToggle.checked });
       if (!response?.ok) throw new Error(response?.error || "Capture could not start.");
