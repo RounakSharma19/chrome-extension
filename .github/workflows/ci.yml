@@ -5,6 +5,7 @@ on:
     branches:
       - master
       - "feature/**"
+      - "test/**"
   pull_request:
     branches:
       - master
