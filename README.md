@@ -14,7 +14,8 @@ A Manifest V3 Chrome extension for capturing webpages, editing screenshots with 
 - User-selected region capture.
 - PDF, PNG, and JPEG exports.
 - Optional dark-mode transformation applied only to the exported image.
-- Saved capture mode, export format, and dark-mode preferences.
+- Saved capture mode, export format, dark-mode, filename-template, and JPEG-quality preferences.
+- Local IndexedDB capture history with thumbnails, reopen-in-editor, individual deletion, clear-all, and storage usage.
 - Keyboard shortcuts for full-page, visible-area, and selected-area capture.
 - Local processing: captures are not uploaded to a remote service.
 
@@ -46,6 +47,12 @@ PDF creation uses [jsPDF](https://github.com/parallax/jsPDF), bundled locally as
 | `Alt+Shift+3` | Select an area to capture |
 
 Chrome may let users customize these shortcuts at `chrome://extensions/shortcuts`.
+
+## Local capture history and export options
+
+Every completed editor capture is saved locally in the browser profile. Open **History** from the popup or editor to preview, reopen, or delete captures, clear the history, and review its storage usage. History uses IndexedDB; screenshots are not uploaded.
+
+The editor supports filename templates using `{title}`, `{date}`, and `{time}` tokens. JPEG quality is adjustable from 40% to 100%. These preferences are saved with Chrome sync storage when available; safe defaults are used for the current session if preference storage is unavailable.
 
 ## Development and local testing
 
