@@ -27,6 +27,7 @@ function initPopup() {
   const bar = document.getElementById("bar");
   const status = document.getElementById("status");
   const startButton = document.getElementById("start");
+  document.getElementById("open-history").addEventListener("click", () => chrome.tabs.create({ url: chrome.runtime.getURL("history.html") }));
   const darkToggle = document.getElementById("darkMode");
   let selectedMode = "full";
   let selectedFormat = "pdf";
@@ -35,18 +36,18 @@ function initPopup() {
   document.querySelectorAll("[data-mode]").forEach((button) => button.addEventListener("click", () => {
     selectedMode = button.dataset.mode;
     document.getElementById("mode").value = selectedMode;
-    chrome.storage.sync.set({ captureMode: selectedMode });
+    chrome.storage.sync.set({ captureMode: selectedMode }, () => { if (chrome.runtime.lastError) setStatus("Preference could not be saved; this choice is temporary.", true); });
     document.querySelectorAll("[data-mode]").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
   }));
   document.querySelectorAll("[data-format]").forEach((button) => button.addEventListener("click", () => {
     selectedFormat = button.dataset.format;
     document.getElementById("format").value = selectedFormat;
-    chrome.storage.sync.set({ exportFormat: selectedFormat });
+    chrome.storage.sync.set({ exportFormat: selectedFormat }, () => { if (chrome.runtime.lastError) setStatus("Preference could not be saved; this choice is temporary.", true); });
     document.querySelectorAll("[data-format]").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
   }));
 
   chrome.storage.sync.get(["darkMode", "captureMode", "exportFormat"], (result) => {
-    if (chrome.runtime.lastError) { setStatus("Could not read saved preferences.", true); return; }
+    if (chrome.runtime.lastError) { selectedMode = "full"; selectedFormat = "pdf"; document.getElementById("mode").value = selectedMode; document.getElementById("format").value = selectedFormat; darkToggle.checked = false; preferencesReady = true; setStatus("Saved preferences are unavailable. Using safe defaults for this session.", true); return; }
     selectedMode = ["full", "visible", "selection"].includes(result.captureMode) ? result.captureMode : "full";
     selectedFormat = ["pdf", "png", "jpeg"].includes(result.exportFormat) ? result.exportFormat : "pdf";
     document.getElementById("mode").value = selectedMode;

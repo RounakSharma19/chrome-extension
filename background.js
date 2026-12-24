@@ -68,7 +68,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     activeExport = {
       ...activeExport,
       title: message.title || activeExport.title,
-      format: ["pdf", "png", "jpeg"].includes(message.format) ? message.format : activeExport.format
+      format: ["pdf", "png", "jpeg"].includes(message.format) ? message.format : activeExport.format,
+      jpegQuality: Number.isFinite(message.jpegQuality) ? Math.max(0.4, Math.min(1, message.jpegQuality)) : activeExport.jpegQuality || 0.95
     };
     void openOffscreen([message.image], false).then(() => sendResponse({ ok: true })).catch((error) => {
       sendResponse({ ok: false, error: error instanceof Error ? error.message : "Export could not start." });
@@ -249,6 +250,7 @@ async function openOffscreen(images, isSelection) {
       title: activeExport.title,
       format: activeExport.format,
       darkMode: activeExport.darkMode,
+      jpegQuality: activeExport.jpegQuality || 0.95,
       isSelection
     }).catch((error) => {
       notifyCaptureError(error.message || "The export document could not be reached.");

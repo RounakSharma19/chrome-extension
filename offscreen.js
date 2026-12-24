@@ -144,7 +144,7 @@ async function exportImage(canvases, title, format) {
   const mimeType = format === "jpeg" ? "image/jpeg" : "image/png";
   const blob = await output.convertToBlob({
     type: mimeType,
-    ...(format === "jpeg" ? { quality: 0.95 } : {})
+    ...(format === "jpeg" ? { quality: Number.isFinite(message.jpegQuality) ? Math.max(0.4, Math.min(1, message.jpegQuality)) : 0.95 } : {})
   });
 
   await downloadBlob(blob, title, format);
