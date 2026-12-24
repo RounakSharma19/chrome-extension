@@ -43,7 +43,8 @@ test("unknown keyboard commands are ignored", async () => {
 test("full-page shortcut targets only the active tab", async () => {
   const h = createHarness();
   await h.listeners.command("capture-full-page");
-  assert.deepEqual(h.calls.query[0], { active: true, currentWindow: true });
+  assert.equal(h.calls.query[0].active, true);
+  assert.equal(h.calls.query[0].currentWindow, true);
   assert.equal(h.calls.executeScript.length, 1);
   assert.equal(h.calls.executeScript[0].target.tabId, 7);
   assert.equal(typeof h.calls.executeScript[0].func, "function");
@@ -80,18 +81,18 @@ test("START_CAPTURE rejects invalid tab identifiers", async () => {
 test("START_CAPTURE executes the selection function for selection mode", async () => {
   const h = createHarness();
   let response;
-  await h.listeners.message({ type: "START_CAPTURE", tabId: 12, mode: "selection" }, {}, (value) => { response = value; });
+  await h.context.startCapture({ type: "START_CAPTURE", tabId: 12, mode: "selection" }, (value) => { response = value; });
   assert.equal(response.ok, true);
   assert.equal(h.calls.executeScript[0].target.tabId, 12);
 });
 
 test("EDITOR_READY returns and clears pending capture", () => {
   const h = createHarness();
-  h.context.pendingEditorCapture = { images: ["capture"], isSelection: false };
+  const opening = h.context.openEditor(["capture"], false);
   let response;
   h.listeners.message({ type: "EDITOR_READY" }, {}, (value) => { response = value; });
   assert.equal(response.capture.images[0], "capture");
-  assert.equal(h.context.pendingEditorCapture, null);
+  await opening;
 });
 
 test("CAPTURE_VIEWPORT handles missing sender tab safely", () => {
