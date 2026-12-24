@@ -10,12 +10,12 @@ let cropRect=null,cropDrag=null,textPoint=null,historyRecordId=null;
 const $=id=>document.getElementById(id);
 const themeButton=$("editor-theme");
 function applyEditorTheme(theme){document.body.dataset.theme=theme==="dark"?"dark":"light";themeButton.textContent=theme==="dark"?"☼ Light":"◐ Dark";themeButton.setAttribute("aria-label",theme==="dark"?"Switch to light theme":"Switch to dark theme");}
-chrome.storage.sync.get(["uiTheme","filenameTemplate","jpegQuality"],result=>{applyEditorTheme(result.uiTheme||"light");$("filename-template").value=typeof result.filenameTemplate==="string"?result.filenameTemplate:"{title}-{date}";$("jpeg-quality").value=Number.isFinite(result.jpegQuality)?Math.max(40,Math.min(100,result.jpegQuality)):95;$("jpeg-quality-value").textContent=$("jpeg-quality").value+"%";});
+chrome.storage.sync.get(["uiTheme","filenameTemplate","jpegQuality"],result=>{const failed=Boolean(chrome.runtime.lastError);applyEditorTheme(failed?"light":result.uiTheme||"light");$("filename-template").value=!failed&&typeof result.filenameTemplate==="string"?result.filenameTemplate:"{title}-{date}";$("jpeg-quality").value=!failed&&Number.isFinite(result.jpegQuality)?Math.max(40,Math.min(100,result.jpegQuality)):95;$("jpeg-quality-value").textContent=$("jpeg-quality").value+"%";if(failed)setStatus("Preferences unavailable; using defaults for this session.");});
 themeButton.addEventListener("click",()=>{const next=document.body.dataset.theme==="dark"?"light":"dark";applyEditorTheme(next);chrome.storage.sync.set({uiTheme:next});});
 $("open-history").addEventListener("click",()=>chrome.tabs.create({url:chrome.runtime.getURL("history.html")}));
-$("filename-template").addEventListener("change",()=>chrome.storage.sync.set({filenameTemplate:$("filename-template").value.trim()||"{title}-{date}"}));
+$("filename-template").addEventListener("change",()=>chrome.storage.sync.set({filenameTemplate:$("filename-template").value.trim()||"{title}-{date}"},()=>{if(chrome.runtime.lastError)setStatus("Filename preference could not be saved.");}));
 $("jpeg-quality").addEventListener("input",()=>{$("jpeg-quality-value").textContent=$("jpeg-quality").value+"%";});
-$("jpeg-quality").addEventListener("change",()=>chrome.storage.sync.set({jpegQuality:Number($("jpeg-quality").value)}));
+$("jpeg-quality").addEventListener("change",()=>chrome.storage.sync.set({jpegQuality:Number($("jpeg-quality").value)},()=>{if(chrome.runtime.lastError)setStatus("JPEG quality preference could not be saved.");}));
 
 function setStatus(message){statusEl.textContent=message;}
 const formatTrigger=$("format-trigger"),formatMenu=$("format-menu"),formatLabel=$("format-label");
