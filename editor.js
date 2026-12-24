@@ -6,12 +6,16 @@ const exportButton=document.getElementById("export"),copyButton=document.getElem
 const formatSelect=document.getElementById("format"),colorInput=document.getElementById("color"),sizeInput=document.getElementById("size");
 const blurInput=document.getElementById("blur-strength");
 let tool="pen",drawing=false,start=null,last=null,baseImage=null,history=[],historyIndex=-1,activeCapture=null;
-let cropRect=null,cropDrag=null,textPoint=null;
+let cropRect=null,cropDrag=null,textPoint=null,historyRecordId=null;
 const $=id=>document.getElementById(id);
 const themeButton=$("editor-theme");
 function applyEditorTheme(theme){document.body.dataset.theme=theme==="dark"?"dark":"light";themeButton.textContent=theme==="dark"?"☼ Light":"◐ Dark";themeButton.setAttribute("aria-label",theme==="dark"?"Switch to light theme":"Switch to dark theme");}
-chrome.storage.sync.get("uiTheme",result=>applyEditorTheme(result.uiTheme||"light"));
+chrome.storage.sync.get(["uiTheme","filenameTemplate","jpegQuality"],result=>{applyEditorTheme(result.uiTheme||"light");$("filename-template").value=typeof result.filenameTemplate==="string"?result.filenameTemplate:"{title}-{date}";$("jpeg-quality").value=Number.isFinite(result.jpegQuality)?Math.max(40,Math.min(100,result.jpegQuality)):95;$("jpeg-quality-value").textContent=$("jpeg-quality").value+"%";});
 themeButton.addEventListener("click",()=>{const next=document.body.dataset.theme==="dark"?"light":"dark";applyEditorTheme(next);chrome.storage.sync.set({uiTheme:next});});
+$("open-history").addEventListener("click",()=>chrome.tabs.create({url:chrome.runtime.getURL("history.html")}));
+$("filename-template").addEventListener("change",()=>chrome.storage.sync.set({filenameTemplate:$("filename-template").value.trim()||"{title}-{date}"}));
+$("jpeg-quality").addEventListener("input",()=>{$("jpeg-quality-value").textContent=$("jpeg-quality").value+"%";});
+$("jpeg-quality").addEventListener("change",()=>chrome.storage.sync.set({jpegQuality:Number($("jpeg-quality").value)}));
 
 function setStatus(message){statusEl.textContent=message;}
 const formatTrigger=$("format-trigger"),formatMenu=$("format-menu"),formatLabel=$("format-label");
@@ -148,6 +152,16 @@ function transformImage(kind){
 $("rotate-left").addEventListener("click",()=>transformImage("rotate"));$("rotate-right").addEventListener("click",()=>{if(!canvas.width)return;const old=document.createElement("canvas");old.width=canvas.width;old.height=canvas.height;old.getContext("2d").drawImage(canvas,0,0);canvas.width=old.height;canvas.height=old.width;ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(Math.PI/2);ctx.drawImage(old,-old.width/2,-old.height/2);snapshot();setStatus("Rotated screenshot 90 degrees.");});
 $("flip-horizontal").addEventListener("click",()=>transformImage("h"));$("flip-vertical").addEventListener("click",()=>transformImage("v"));
 document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();restore(historyIndex+(e.shiftKey?1:-1));}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){e.preventDefault();restore(historyIndex+1);}else if(e.key==="Escape"){["text-modal","resize-modal"].forEach(closeModal);if(cropRect){if(baseImage)ctx.putImageData(baseImage,0,0);cropRect=null;baseImage=null;cropDrag=null;}}});
+async function persistCurrentCapture(){
+ if(!canvas.width||!canvas.height)return;
+ const image=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Could not save this capture locally.")),"image/png"));
+ const thumb=document.createElement("canvas"),scale=Math.min(1,480/canvas.width,300/canvas.height);
+ thumb.width=Math.max(1,Math.round(canvas.width*scale));thumb.height=Math.max(1,Math.round(canvas.height*scale));
+ thumb.getContext("2d").drawImage(canvas,0,0,thumb.width,thumb.height);
+ const thumbnail=await new Promise((resolve,reject)=>thumb.toBlob(blob=>blob?resolve(blob):reject(new Error("Could not create a history thumbnail.")),"image/jpeg",.78));
+ historyRecordId=await ZenvoraHistory.save({id:historyRecordId||undefined,title:activeCapture?.title||"Zenvora capture",image,thumbnail,width:canvas.width,height:canvas.height,format:formatSelect.value});
+ activeCapture={...(activeCapture||{}),historyId:historyRecordId};
+}
 function loadCapture(payload){
  activeCapture=payload;
  const initialFormat=["pdf","png","jpeg"].includes(payload.format)?payload.format:"pdf";
@@ -158,19 +172,29 @@ function loadCapture(payload){
  Promise.all(sources.map(async item=>{const source=typeof item==="string"?item:item.img;const image=new Image();image.src=source;await image.decode();if(typeof item==="string")return image;
   const rect=item.rect,scale=rect.dpr||1,crop=document.createElement("canvas");crop.width=Math.round(rect.width*scale);crop.height=Math.round(rect.height*scale);
   crop.getContext("2d").drawImage(image,Math.round(rect.x*scale),Math.round(rect.y*scale),crop.width,crop.height,0,0,crop.width,crop.height);return crop;
- })).then(items=>{
+ })).then(async items=>{
   const width=Math.max(...items.map(i=>i.width)),height=items.reduce((sum,i)=>sum+i.height,0);
   if(width*height>30000000)throw new Error("This capture is too large to edit safely. Try capturing a smaller region or the visible area.");
   canvas.width=width;canvas.height=height;let y=0;for(const image of items){ctx.drawImage(image,0,y);y+=image.height;}
-  history=[];historyIndex=-1;snapshot();setStatus("Capture ready. Annotate, crop, blur, pixelate or transform your screenshot.");
+  history=[];historyIndex=-1;snapshot();setStatus("Capture ready. Annotate, crop, blur, pixelate or transform your screenshot.");if(!payload.historyId){try{await persistCurrentCapture();setStatus("Capture ready and saved to local history.");}catch(error){setStatus("Capture ready, but local history could not be saved: "+(error.message||"storage unavailable"));}}
  }).catch(error=>setStatus(error.message||"The screenshot could not be loaded."));
 }
-chrome.runtime.onMessage.addListener(message=>{if(message.type==="EDITOR_INIT")loadCapture(message);});
-chrome.runtime.sendMessage({type:"EDITOR_READY"},response=>{if(chrome.runtime.lastError){setStatus("Waiting for capture data…");return;}if(response?.capture)loadCapture(response.capture);});
+const historyId=new URLSearchParams(location.search).get("historyId");
+if(historyId){
+ ZenvoraHistory.get(historyId).then(record=>{
+  if(!record){setStatus("This saved capture no longer exists.");return;}
+  historyRecordId=record.id;const url=URL.createObjectURL(record.image);
+  loadCapture({images:[url],title:record.title,format:record.format,historyId:record.id});
+ }).catch(error=>setStatus(error.message||"Could not open this saved capture."));
+}else{
+ chrome.runtime.onMessage.addListener(message=>{if(message.type==="EDITOR_INIT")loadCapture(message);});
+ chrome.runtime.sendMessage({type:"EDITOR_READY"},response=>{if(chrome.runtime.lastError){setStatus("Waiting for capture data…");return;}if(response?.capture)loadCapture(response.capture);});
+}
 exportButton.addEventListener("click",()=>{
  if(!canvas.width){setStatus("There is no screenshot to export.");return;}
- exportButton.disabled=true;setStatus("Preparing your edited export…");const mime=formatSelect.value==="jpeg"?"image/jpeg":"image/png",image=canvas.toDataURL(mime,.95);
- chrome.runtime.sendMessage({type:"EDITOR_EXPORT",image,format:formatSelect.value,title:activeCapture?.title||"Zenvora-capture"},response=>{
+ exportButton.disabled=true;setStatus("Preparing your edited export…");const mime=formatSelect.value==="jpeg"?"image/jpeg":"image/png",quality=Number($("jpeg-quality").value)/100,image=canvas.toDataURL(mime,quality),title=(activeCapture?.title||"Zenvora-capture").replace(/[<>:"/\\|?*]/g,"").slice(0,80);
+ persistCurrentCapture().catch(error=>setStatus("Export continuing; history update failed: "+error.message));
+ chrome.runtime.sendMessage({type:"EDITOR_EXPORT",image,format:formatSelect.value,title,jpegQuality:quality},response=>{
   exportButton.disabled=false;if(chrome.runtime.lastError||!response?.ok)setStatus(response?.error||"Export could not be started.");else setStatus("Export started. Check your Downloads folder.");
  });
 });
