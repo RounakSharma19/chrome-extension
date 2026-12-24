@@ -86,13 +86,24 @@ jobs:
           NODE
 
       - name: Check for remote executable scripts
-        shell: bash
         run: |
-          if grep -RInE '<script[^>]+src=["'\'']https?://' . \
-            --include='*.html' --exclude-dir=.git --exclude-dir=node_modules; then
-            echo "Remote script references are not allowed in the extension package."
-            exit 1
-          fi
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+            if (entry.name === '.git' || entry.name === 'node_modules') return [];
+            const full = path.join(dir, entry.name);
+            return entry.isDirectory() ? walk(full) : [full];
+          });
+          const htmlFiles = walk('.').filter(file => file.endsWith('.html'));
+          const remoteScripts = htmlFiles.filter(file =>
+            /<script\\b[^>]*\\bsrc\\s*=\\s*["']https?:\\/\\//i.test(fs.readFileSync(file, 'utf8'))
+          );
+          if (remoteScripts.length) {
+            throw new Error('Remote executable scripts found in: ' + remoteScripts.join(', '));
+          }
+          console.log('No remotely hosted executable scripts found.');
+          NODE
 
       - name: Build extension ZIP
         run: |
