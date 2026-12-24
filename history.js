@@ -4,7 +4,9 @@ async function render(){
   grid.replaceChildren();statusEl.textContent=""; 
   try{
     const records=await ZenvoraHistory.list(),usage=await ZenvoraHistory.usage();
-    usageEl.textContent=records.length+" captures · "+formatBytes(usage.bytes)+" stored locally";
+    let quotaText="";
+    if(navigator.storage?.estimate){try{const estimate=await navigator.storage.estimate();if(estimate.quota)quotaText=" · "+formatBytes(estimate.usage||0)+" of "+formatBytes(estimate.quota)+" browser storage";}catch{}}
+    usageEl.textContent=records.length+" captures · "+formatBytes(usage.bytes)+" in Zenvora history"+quotaText;
     if(!records.length){statusEl.textContent="No captures saved yet. Capture a page with Zenvora to see it here.";return;}
     for(const record of records){
       const card=document.createElement("article");card.className="capture";
