@@ -27,6 +27,7 @@ function initPopup() {
   const bar = document.getElementById("bar");
   const status = document.getElementById("status");
   const startButton = document.getElementById("start");
+  document.getElementById("open-history").addEventListener("click", () => chrome.tabs.create({ url: chrome.runtime.getURL("history.html") }));
   const darkToggle = document.getElementById("darkMode");
   let selectedMode = "full";
   let selectedFormat = "pdf";
