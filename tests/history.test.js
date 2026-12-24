@@ -8,7 +8,7 @@ const read = file => fs.readFileSync(path.join(root, file), "utf8");
 
 test("capture history is local IndexedDB storage with CRUD and usage APIs", () => {
   const source = read("capture-history.js");
-  for (const token of ['indexedDB.open', '"zenvora-local-history"', 'createObjectStore', 'function save(', 'function get(', 'function list(', 'function remove(', 'function clear(', 'function usage(']) {
+  for (const token of ['indexedDB.open', '"zenvora-local-history"', 'createObjectStore', 'async function save(', 'async function get(', 'async function list(', 'function remove(', 'function clear(', 'async function usage(']) {
     assert.ok(source.includes(token), "Missing history API: " + token);
   }
   assert.match(source, /image\?\.size/);
