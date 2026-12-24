@@ -90,18 +90,26 @@ jobs:
           node <<'NODE'
           const fs = require('node:fs');
           const path = require('node:path');
-          const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-            if (entry.name === '.git' || entry.name === 'node_modules') return [];
-            const full = path.join(dir, entry.name);
-            return entry.isDirectory() ? walk(full) : [full];
-          });
-          const htmlFiles = walk('.').filter(file => file.endsWith('.html'));
-          const remoteScripts = htmlFiles.filter(file =>
-            /<script\\b[^>]*\\bsrc\\s*=\\s*["']https?:\\/\\//i.test(fs.readFileSync(file, 'utf8'))
-          );
-          if (remoteScripts.length) {
-            throw new Error('Remote executable scripts found in: ' + remoteScripts.join(', '));
+
+          function walk(directory) {
+            return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+              if (entry.name === '.git' || entry.name === 'node_modules' || entry.name === 'dist') return [];
+              const filePath = path.join(directory, entry.name);
+              return entry.isDirectory() ? walk(filePath) : [filePath];
+            });
           }
+
+          const htmlFiles = walk('.').filter((file) => file.endsWith('.html'));
+          const remoteScriptPattern = /<script\b[^>]*\bsrc\s*=\s*["']https?:\/\//i;
+          const remoteScripts = htmlFiles.filter((file) =>
+            remoteScriptPattern.test(fs.readFileSync(file, 'utf8'))
+          );
+
+          if (remoteScripts.length > 0) {
+            console.error('Remote executable scripts found:', remoteScripts.join(', '));
+            process.exit(1);
+          }
+
           console.log('No remotely hosted executable scripts found.');
           NODE
 
