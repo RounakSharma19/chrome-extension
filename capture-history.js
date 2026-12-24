@@ -49,7 +49,7 @@
     const db = await openDatabase();
     return new Promise((resolve, reject) => {
       const request = db.transaction(STORE, "readonly").objectStore(STORE).getAll();
-      request.onsuccess = () => { db.close(); resolve(request.result.sort((a,b) => b.createdAt-a.createdAt); };
+      request.onsuccess = () => { db.close(); resolve(request.result.sort((a,b) => b.createdAt-a.createdAt)); };
       request.onerror = () => { db.close(); reject(request.error); };
     });
   }
