@@ -190,9 +190,14 @@ if(historyId){
  chrome.runtime.onMessage.addListener(message=>{if(message.type==="EDITOR_INIT")loadCapture(message);});
  chrome.runtime.sendMessage({type:"EDITOR_READY"},response=>{if(chrome.runtime.lastError){setStatus("Waiting for capture data…");return;}if(response?.capture)loadCapture(response.capture);});
 }
+function resolveFilenameTemplate(title){
+ const now=new Date(),date=now.toISOString().slice(0,10),time=now.toTimeString().slice(0,8).replace(/:/g,"-");
+ const template=$("filename-template").value.trim()||"{title}-{date}";
+ return template.replaceAll("{title}",title||"capture").replaceAll("{date}",date).replaceAll("{time}",time).replace(/[<>:"/\\|?*\\u0000-\\u001F]/g,"").replace(/[. ]+$/g,"").trim().slice(0,80)||"capture";
+}
 exportButton.addEventListener("click",()=>{
  if(!canvas.width){setStatus("There is no screenshot to export.");return;}
- exportButton.disabled=true;setStatus("Preparing your edited export…");const mime=formatSelect.value==="jpeg"?"image/jpeg":"image/png",quality=Number($("jpeg-quality").value)/100,image=canvas.toDataURL(mime,quality),title=(activeCapture?.title||"Zenvora-capture").replace(/[<>:"/\\|?*]/g,"").slice(0,80);
+ exportButton.disabled=true;setStatus("Preparing your edited export…");const mime=formatSelect.value==="jpeg"?"image/jpeg":"image/png",quality=Number($("jpeg-quality").value)/100,image=canvas.toDataURL(mime,quality),title=resolveFilenameTemplate(activeCapture?.title||"Zenvora-capture");
  persistCurrentCapture().catch(error=>setStatus("Export continuing; history update failed: "+error.message));
  chrome.runtime.sendMessage({type:"EDITOR_EXPORT",image,format:formatSelect.value,title,jpegQuality:quality},response=>{
   exportButton.disabled=false;if(chrome.runtime.lastError||!response?.ok)setStatus(response?.error||"Export could not be started.");else setStatus("Export started. Check your Downloads folder.");
