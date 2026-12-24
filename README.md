@@ -14,6 +14,8 @@ A Manifest V3 Chrome extension for capturing webpages, editing screenshots with 
 - User-selected region capture.
 - PDF, PNG, and JPEG exports.
 - Optional dark-mode transformation applied only to the exported image.
+- Saved capture mode, export format, and dark-mode preferences.
+- Keyboard shortcuts for full-page, visible-area, and selected-area capture.
 - Local processing: captures are not uploaded to a remote service.
 
 ## Privacy and permissions
@@ -26,7 +28,7 @@ The extension uses the `activeTab` permission. Chrome grants temporary access to
 | `scripting` | Run the capture routine in that temporarily authorized tab. |
 | `offscreen` | Process captured images and create export files outside the service worker. |
 | `downloads` | Save the PDF, PNG, or JPEG file selected by the user. |
-| `storage` | Remember the user's dark-mode preference. |
+| `storage` | Remember capture mode, export format, theme, and dark-mode export preferences. |
 | `clipboardWrite` | Copy an edited screenshot to the clipboard when the user clicks Copy image. |
 
 No host permissions are declared. There are no remotely hosted scripts, analytics, tracking, or upload endpoints.
@@ -34,6 +36,16 @@ No host permissions are declared. There are no remotely hosted scripts, analytic
 ## Third-party library
 
 PDF creation uses [jsPDF](https://github.com/parallax/jsPDF), bundled locally as `jspdf.umd.min.js`. The library is not loaded from a CDN or downloaded at runtime. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for attribution and licence information.
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Alt+Shift+1` | Capture full webpage |
+| `Alt+Shift+2` | Capture visible area |
+| `Alt+Shift+3` | Select an area to capture |
+
+Chrome may let users customize these shortcuts at `chrome://extensions/shortcuts`.
 
 ## Development and local testing
 

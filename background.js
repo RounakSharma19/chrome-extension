@@ -1,3 +1,42 @@
+
+// Keyboard shortcuts are handled by Chrome's commands API. The shortcut itself
+// is an explicit user gesture, so capture still targets only the active tab.
+chrome.commands.onCommand.addListener(async (command) => {
+  const modes = {
+    "capture-full-page": "full",
+    "capture-visible-area": "visible",
+    "capture-selected-area": "selection"
+  };
+  const mode = modes[command];
+  if (!mode) return;
+
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.id) throw new Error("No active tab is available.");
+    const pageUrl = tab.url || "";
+    if (/^(chrome|edge|about|devtools|chrome-extension):/i.test(pageUrl)) {
+      throw new Error("Chrome protects this page from extensions. Open a regular website and try again.");
+    }
+    if (pageUrl.startsWith("file:")) {
+      throw new Error("Enable Allow access to file URLs in Zenvora's extension details to capture local files.");
+    }
+
+    const preferences = await chrome.storage.sync.get(["exportFormat", "darkMode"]);
+    const response = await new Promise((resolve) => {
+      void startCapture({
+        tabId: tab.id,
+        title: tab.title || "capture",
+        format: ["pdf", "png", "jpeg"].includes(preferences.exportFormat) ? preferences.exportFormat : "pdf",
+        mode,
+        darkMode: preferences.darkMode === true
+      }, resolve);
+    });
+    if (!response?.ok) throw new Error(response?.error || "Capture could not start.");
+  } catch (error) {
+    notifyCaptureError(error instanceof Error ? error.message : "The keyboard shortcut could not start capture.");
+  }
+});
+
 // Open the welcome page once, after a fresh installation.
 chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === "install") {
