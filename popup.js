@@ -30,21 +30,31 @@ function initPopup() {
   const darkToggle = document.getElementById("darkMode");
   let selectedMode = "full";
   let selectedFormat = "pdf";
+  let preferencesReady = false;
 
   document.querySelectorAll("[data-mode]").forEach((button) => button.addEventListener("click", () => {
     selectedMode = button.dataset.mode;
     document.getElementById("mode").value = selectedMode;
+    chrome.storage.sync.set({ captureMode: selectedMode });
     document.querySelectorAll("[data-mode]").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
   }));
   document.querySelectorAll("[data-format]").forEach((button) => button.addEventListener("click", () => {
     selectedFormat = button.dataset.format;
     document.getElementById("format").value = selectedFormat;
+    chrome.storage.sync.set({ exportFormat: selectedFormat });
     document.querySelectorAll("[data-format]").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
   }));
 
-  chrome.storage.sync.get(["darkMode"], (result) => {
-    if (chrome.runtime.lastError) { setStatus("Could not read the export preference.", true); return; }
+  chrome.storage.sync.get(["darkMode", "captureMode", "exportFormat"], (result) => {
+    if (chrome.runtime.lastError) { setStatus("Could not read saved preferences.", true); return; }
+    selectedMode = ["full", "visible", "selection"].includes(result.captureMode) ? result.captureMode : "full";
+    selectedFormat = ["pdf", "png", "jpeg"].includes(result.exportFormat) ? result.exportFormat : "pdf";
+    document.getElementById("mode").value = selectedMode;
+    document.getElementById("format").value = selectedFormat;
+    document.querySelectorAll("[data-mode]").forEach((item) => item.setAttribute("aria-pressed", String(item.dataset.mode === selectedMode)));
+    document.querySelectorAll("[data-format]").forEach((item) => item.setAttribute("aria-pressed", String(item.dataset.format === selectedFormat)));
     darkToggle.checked = result.darkMode === true;
+    preferencesReady = true;
   });
   darkToggle.addEventListener("change", () => chrome.storage.sync.set({ darkMode: darkToggle.checked }, () => {
     if (chrome.runtime.lastError) setStatus("Could not save the export preference.", true);
@@ -55,6 +65,7 @@ function initPopup() {
     setStatus(selectedMode === "selection" ? "Select an area on the page…" : "Starting capture…");
     startButton.disabled = true;
     try {
+      if (!preferencesReady) throw new Error("Your saved preferences are still loading. Try again in a moment.");
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       if (!tab?.id) throw new Error("No active tab is available.");
       const pageUrl = tab.url || "";
