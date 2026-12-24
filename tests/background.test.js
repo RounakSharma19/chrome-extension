@@ -86,7 +86,7 @@ test("START_CAPTURE executes the selection function for selection mode", async (
   assert.equal(h.calls.executeScript[0].target.tabId, 12);
 });
 
-test("EDITOR_READY returns and clears pending capture", () => {
+test("EDITOR_READY returns and clears pending capture", async () => {
   const h = createHarness();
   const opening = h.context.openEditor(["capture"], false);
   let response;
