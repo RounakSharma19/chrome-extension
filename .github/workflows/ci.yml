@@ -5,6 +5,7 @@ on:
     branches:
       - master
       - "feature/**"
+      - "test/**"
   pull_request:
     branches:
       - master
@@ -38,6 +39,9 @@ jobs:
             echo "Checking $file"
             node --check "$file"
           done < <(find . -type f -name '*.js' -not -path './.git/*' -not -path './node_modules/*' | sort)
+
+      - name: Run automated tests
+        run: npm test
 
       - name: Validate manifest and referenced files
         shell: bash
