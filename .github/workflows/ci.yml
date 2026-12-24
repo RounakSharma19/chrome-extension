@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+      - "feature/**"
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate extension
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Check JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r file; do
+            echo "Checking $file"
+            node --check "$file"
+          done < <(find . -type f -name '*.js' -not -path './.git/*' -not -path './node_modules/*' | sort)
+
+      - name: Validate manifest and referenced files
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const manifest = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
+
+          const required = [
+            manifest.background?.service_worker,
+            manifest.action?.default_popup,
+            ...Object.values(manifest.icons || {}),
+            'offscreen.html',
+            'offscreen.js',
+            'editor.html',
+            'editor.css',
+            'editor.js',
+            'popup.js',
+            'popup-card.html',
+            'welcome.html',
+            'welcome.js',
+            'welcome-sections.html',
+            'jspdf.umd.min.js'
+          ].filter(Boolean);
+
+          if (manifest.manifest_version !== 3) {
+            throw new Error('Zenvora must use Manifest V3.');
+          }
+          if (!/^\d+\.\d+\.\d+$/.test(manifest.version)) {
+            throw new Error('manifest.json must contain a valid semantic version.');
+          }
+
+          const missing = [...new Set(required)].filter(file => !fs.existsSync(path.resolve(file)));
+          if (missing.length) {
+            throw new Error('Missing extension files:\n' + missing.join('\n'));
+          }
+
+          for (const [name, command] of Object.entries(manifest.commands || {})) {
+            if (!command.description || !command.suggested_key?.default) {
+              throw new Error('Invalid command definition: ' + name);
+            }
+          }
+
+          console.log(`Manifest valid: Zenvora v${manifest.version}; ${required.length} required paths found.`);
+          NODE
+
+      - name: Check for remote executable scripts
+        shell: bash
+        run: |
+          if grep -RInE '<script[^>]+src=["'\'']https?://' . \
+            --include='*.html' --exclude-dir=.git --exclude-dir=node_modules; then
+            echo "Remote script references are not allowed in the extension package."
+            exit 1
+          fi
+
+      - name: Build extension ZIP
+        run: |
+          mkdir -p dist
+          zip -r dist/zenvora-extension.zip . \
+            -x '.git/*' '.github/*' 'docs/*' 'dist/*' '*.md' '.gitignore'
+
+      - name: Upload extension package
+        uses: actions/upload-artifact@v4
+        with:
+          name: zenvora-extension-${{ github.sha }}
+          path: dist/zenvora-extension.zip
+          if-no-files-found: error
+          retention-days: 14
