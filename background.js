@@ -22,13 +22,14 @@ chrome.commands.onCommand.addListener(async (command) => {
     }
 
     const preferences = await chrome.storage.sync.get(["exportFormat", "darkMode"]);
-    const response = await chrome.runtime.sendMessage({
-      type: "START_CAPTURE",
-      tabId: tab.id,
-      title: tab.title || "capture",
-      format: ["pdf", "png", "jpeg"].includes(preferences.exportFormat) ? preferences.exportFormat : "pdf",
-      mode,
-      darkMode: preferences.darkMode === true
+    const response = await new Promise((resolve) => {
+      void startCapture({
+        tabId: tab.id,
+        title: tab.title || "capture",
+        format: ["pdf", "png", "jpeg"].includes(preferences.exportFormat) ? preferences.exportFormat : "pdf",
+        mode,
+        darkMode: preferences.darkMode === true
+      }, resolve);
     });
     if (!response?.ok) throw new Error(response?.error || "Capture could not start.");
   } catch (error) {
