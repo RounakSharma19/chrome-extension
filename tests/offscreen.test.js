@@ -10,8 +10,8 @@ function createHarness() {
   const messages = [];
   const chrome = { runtime: { onMessage: { addListener(fn) { this.listener = fn; } }, sendMessage: async (message) => messages.push(message) } };
   const context = vm.createContext({
-    chrome, console, globalThis: { jspdf: {} }, OffscreenCanvas: class OffscreenCanvas {},
-    URL, setTimeout, fetch: async () => ({ ok: false }), createImageBitmap: async () => ({}),
+    chrome, console, globalThis: { jspdf: {} }, OffscreenCanvas: class OffscreenCanvas { constructor(width, height) { this.width = width; this.height = height; } getContext() { return { drawImage() {}, filter: "none" }; } },
+    URL, setTimeout, fetch: async () => ({ ok: true, blob: async () => ({}) }), createImageBitmap: async () => ({ width: 4, height: 4, close() {} }),
     FileReader: class FileReader {}
   });
   vm.runInContext(source, context, { filename: "offscreen.js" });
