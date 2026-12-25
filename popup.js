@@ -2,6 +2,7 @@ const cardRoot = document.getElementById("card-root");
 const themeToggle = document.getElementById("themeToggle");
 const themeIcon = document.getElementById("themeIcon");
 const root = document.body;
+document.getElementById("open-history").addEventListener("click", () => chrome.tabs.create({ url: chrome.runtime.getURL("history.html") }));
 
 function applyTheme(theme) {
   const resolved = theme === "dark" ? "dark" : "light";
@@ -27,7 +28,6 @@ function initPopup() {
   const bar = document.getElementById("bar");
   const status = document.getElementById("status");
   const startButton = document.getElementById("start");
-  document.getElementById("open-history").addEventListener("click", () => chrome.tabs.create({ url: chrome.runtime.getURL("history.html") }));
   const darkToggle = document.getElementById("darkMode");
   let selectedMode = "full";
   let selectedFormat = "pdf";
