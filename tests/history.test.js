@@ -26,7 +26,7 @@ test("history page loads local history module and exposes management controls", 
   assert.match(script, /ZenvoraHistory\.clear/);
   assert.match(script, /Open in editor/);
   assert.match(script, /historyId=/);
-  assert.match(script, /confirm\(/);
+  assert.match(html, /id="confirm-dialog"/);\n  assert.match(script, /askConfirmation\(/);\n  assert.doesNotMatch(script, /\\bconfirm\\(/);
 });
 
 test("editor integrates history restore, automatic local date/time filenames and JPEG quality", () => {
