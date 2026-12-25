@@ -196,7 +196,7 @@ function resolveExportFilename(pageTitle){
  const date=[now.getFullYear(),pad(now.getMonth()+1),pad(now.getDate())].join("-");
  const time=[pad(now.getHours()),pad(now.getMinutes()),pad(now.getSeconds())].join("-");
  const entered=$("filename-template").value.trim();
- const base=(entered||pageTitle||"Zenvora-capture").replace(/[<>:"/\\|?*\\u0000-\\u001F]/g,"").replace(/[. ]+$/g,"").trim().replace(/\\s+/g,"-").slice(0,70)||"capture";
+ const base=(entered||pageTitle||"Zenvora-capture").replace(/[<>:"/\\|?*\u0000-\u001F]/g,"").replace(/[. ]+$/g,"").trim().replace(/\s+/g,"-").slice(0,70)||"capture";
  return base+"_"+date+"_"+time;
 }
 function canvasToDataUrlAsync(sourceCanvas,mime,quality){
