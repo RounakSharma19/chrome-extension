@@ -6,7 +6,7 @@ const exportButton=document.getElementById("export"),copyButton=document.getElem
 const formatSelect=document.getElementById("format"),colorInput=document.getElementById("color"),sizeInput=document.getElementById("size");
 const blurInput=document.getElementById("blur-strength");
 let tool="pen",drawing=false,start=null,last=null,baseImage=null,history=[],historyIndex=-1,activeCapture=null;
-let cropRect=null,cropDrag=null,textPoint=null,historyRecordId=null;
+let cropRect=null,cropDrag=null,textPoint=null,historyRecordId=null,activeText=null,textDrag=null,markerCount=1;
 const $=id=>document.getElementById(id);
 const themeButton=$("editor-theme");
 function applyEditorTheme(theme){document.body.dataset.theme=theme==="dark"?"dark":"light";themeButton.textContent=theme==="dark"?"☼ Light":"◐ Dark";themeButton.setAttribute("aria-label",theme==="dark"?"Switch to light theme":"Switch to dark theme");}
@@ -48,7 +48,7 @@ function setTool(next){
  if(cropRect&&baseImage)ctx.putImageData(baseImage,0,0);baseImage=null;cropDrag=null;
  tool=next;document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===tool));
  cropRect=null;
- setStatus(({blur:"Drag over the area to blur. Adjust blur strength in the left panel.",pixelate:"Drag over an area to pixelate sensitive details.",crop:"Drag to create a crop. Move it or adjust its corner handles, then apply.",text:"Click the screenshot to place a text annotation."})[tool]||"Selected "+tool+".");
+ setStatus(({blur:"Drag over the area to blur. Adjust blur strength in the left panel.",pixelate:"Drag over an area to pixelate sensitive details.",crop:"Drag to create a crop. Move it or adjust its corner handles, then apply.",text:"Click existing text to move it, or click an empty area to add text.",underline:"Drag to underline an important detail.",number:"Click to add a numbered marker. Select the tool again for the next number."})[tool]||"Selected "+tool+".");
 }
 document.querySelectorAll("[data-tool]").forEach(b=>b.addEventListener("click",()=>setTool(b.dataset.tool)));
 undoButton.addEventListener("click",()=>restore(historyIndex-1));redoButton.addEventListener("click",()=>restore(historyIndex+1));
@@ -62,7 +62,7 @@ function drawShape(a,b){
  if(tool==="arrow")drawArrow(a,b);
  if(tool==="line"){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
  if(tool==="rect"){const r=normalized(a,b);ctx.strokeRect(r.x,r.y,r.w,r.h);}
- if(tool==="ellipse"){ctx.beginPath();ctx.ellipse((a.x+b.x)/2,(a.y+b.y)/2,Math.abs(b.x-a.x)/2,Math.abs(b.y-a.y)/2,0,0,Math.PI*2);ctx.stroke();}
+ if(tool==="ellipse"){ctx.beginPath();ctx.ellipse((a.x+b.x)/2,(a.y+b.y)/2,Math.abs(b.x-a.x)/2,Math.abs(b.y-a.y)/2,0,0,Math.PI*2);ctx.stroke();}\n if(tool==="underline"){ctx.beginPath();ctx.moveTo(a.x,b.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
 }
 function drawCropOverlay(){
  if(!baseImage||!cropRect)return;ctx.putImageData(baseImage,0,0);
@@ -92,7 +92,13 @@ function applyPixelate(r){
 }
 canvas.addEventListener("pointerdown",e=>{
  if(!canvas.width)return;const p=point(e);
- if(tool==="text"){textPoint=p;$("annotation-text").value="";$("modal-font-size").value=$("font-size").value; $("modal-text-color").value=colorInput.value;showModal("text-modal");return;}
+ if(tool==="text"){
+  if(activeText&&p.x>=activeText.x-8&&p.x<=activeText.x+activeText.width+8&&p.y>=activeText.y-8&&p.y<=activeText.y+activeText.height+8){
+   textDrag={point:p,origin:{x:activeText.x,y:activeText.y}};drawing=true;canvas.setPointerCapture(e.pointerId);return;
+  }
+  textPoint=p;$("annotation-text").value="";$("modal-font-size").value=$("font-size").value;$("modal-text-color").value=colorInput.value;showModal("text-modal");return;
+ }
+ if(tool==="number"){drawNumberMarker(p);snapshot();setStatus("Numbered marker added.");return;}
  if(tool==="crop"){
   baseImage=ctx.getImageData(0,0,canvas.width,canvas.height);cropRect={x:p.x,y:p.y,w:0,h:0};cropDrag={kind:"new",point:p};
   drawing=true;canvas.setPointerCapture(e.pointerId);drawCropOverlay();return;
@@ -110,7 +116,7 @@ canvas.addEventListener("pointermove",e=>{
  }
  if(tool==="pen"||tool==="highlight"){
   ctx.strokeStyle=colorInput.value;ctx.globalAlpha=tool==="highlight"?.28:1;ctx.lineWidth=tool==="highlight"?Number(sizeInput.value)*4:Number(sizeInput.value);ctx.lineCap="round";ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();ctx.globalAlpha=1;last=p;
- }else if(["arrow","line","rect","ellipse"].includes(tool)){
+ }else if(["arrow","line","rect","ellipse","underline"].includes(tool)){
   ctx.putImageData(baseImage,0,0);drawShape(start,p);
  }else if(tool==="blur"||tool==="pixelate"){
   ctx.putImageData(baseImage,0,0);const r=normalized(start,p);ctx.fillStyle="rgba(91,92,226,.20)";ctx.fillRect(r.x,r.y,r.w,r.h);ctx.strokeStyle="#5b5ce2";ctx.setLineDash([6,4]);ctx.strokeRect(r.x,r.y,r.w,r.h);ctx.setLineDash([]);
@@ -119,18 +125,30 @@ canvas.addEventListener("pointermove",e=>{
 function finishPointer(e){
  if(!drawing)return;drawing=false;const end=point(e);
  if(tool==="crop"){cropDrag=null;if(cropRect&&cropRect.w>=3&&cropRect.h>=3){const r=cropRect,x=Math.max(0,Math.round(r.x)),y=Math.max(0,Math.round(r.y)),w=Math.min(canvas.width-x,Math.round(r.w)),h=Math.min(canvas.height-y,Math.round(r.h));const data=ctx.getImageData(x,y,w,h);canvas.width=w;canvas.height=h;ctx.putImageData(data,0,0);snapshot();setStatus("Crop applied. You can undo it at any time.");}else if(baseImage){ctx.putImageData(baseImage,0,0);setStatus("Drag across a larger area to crop.");}cropRect=null;baseImage=null;return;}
- if(["arrow","line","rect","ellipse"].includes(tool)){ctx.putImageData(baseImage,0,0);drawShape(start,end);}
+ if(["arrow","line","rect","ellipse","underline"].includes(tool)){ctx.putImageData(baseImage,0,0);drawShape(start,end);}
  if(tool==="blur"||tool==="pixelate"){ctx.putImageData(baseImage,0,0);const r=normalized(start,end);if(r.w>3&&r.h>3){if(tool==="blur")applyBlur(r);else applyPixelate(r);}}
- if(tool==="pen"||tool==="highlight"||["arrow","line","rect","ellipse","blur","pixelate"].includes(tool))snapshot();
+ if(tool==="pen"||tool==="highlight"||["arrow","line","rect","ellipse","underline","blur","pixelate"].includes(tool))snapshot();
  start=null;last=null;baseImage=null;
 }
 canvas.addEventListener("pointerup",finishPointer);canvas.addEventListener("pointercancel",()=>{if(baseImage)ctx.putImageData(baseImage,0,0);drawing=false;start=null;cropDrag=null;cropRect=null;baseImage=null;});
+function drawActiveText(){
+ if(!activeText)return;ctx.save();ctx.fillStyle=activeText.color;ctx.font=activeText.style+" "+activeText.size+"px sans-serif";ctx.textBaseline="top";
+ activeText.value.split("\n").forEach((line,i)=>ctx.fillText(line,activeText.x,activeText.y+i*(activeText.size*1.25)));ctx.restore();
+}
+function drawNumberMarker(p){
+ const number=markerCount++,radius=Math.max(15,Number(sizeInput.value)*3);
+ ctx.save();ctx.fillStyle=colorInput.value;ctx.beginPath();ctx.arc(p.x,p.y,radius,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle="#fff";ctx.font="bold "+Math.max(14,radius)+"px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(String(number),p.x,p.y);ctx.restore();
+}
+$("clear-text").addEventListener("click",()=>{$("annotation-text").value="";$("annotation-text").focus();});
 $("apply-text").addEventListener("click",()=>{
  const value=$("annotation-text").value.trim();if(!value){$("annotation-text").focus();return;}
  const size=Math.max(8,Math.min(160,Number($("modal-font-size").value)||28)),style=$("text-style").value;
- ctx.save();ctx.fillStyle=$("modal-text-color").value;ctx.font=style+" "+size+"px sans-serif";ctx.textBaseline="top";
- value.split("\n").forEach((line,i)=>ctx.fillText(line,textPoint.x,textPoint.y+i*(size*1.25)));ctx.restore();
- $("font-size").value=size;colorInput.value=$("modal-text-color").value;closeModal("text-modal");snapshot();setStatus("Text annotation added.");
+ baseImage=ctx.getImageData(0,0,canvas.width,canvas.height);
+ ctx.save();ctx.font=style+" "+size+"px sans-serif";
+ const lines=value.split("\n"),width=Math.max(...lines.map(line=>ctx.measureText(line).width)),height=lines.length*size*1.25;ctx.restore();
+ activeText={value,x:textPoint.x,y:textPoint.y,size,style,color:$("modal-text-color").value,width,height};
+ drawActiveText();$("font-size").value=size;colorInput.value=$("modal-text-color").value;closeModal("text-modal");snapshot();setStatus("Text added. Select the Text tool and drag the text to reposition it.");
 });
 $("resize").addEventListener("click",()=>{
  if(!canvas.width)return;$("resize-width").value=canvas.width;$("resize-height").value=canvas.height;showModal("resize-modal");
