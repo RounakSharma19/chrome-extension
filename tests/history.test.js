@@ -32,18 +32,18 @@ test("history page loads local history module and exposes management controls", 
 test("editor integrates history restore, automatic local date/time filenames and JPEG quality", () => {
   const html = read("editor.html");
   const js = read("editor.js");
-  assert.match(html, /capture-history\\.js/);
-  assert.match(html, /id="open-history"/);
-  assert.match(html, /id="filename-template"/);
-  assert.match(html, /Your device date and time are added automatically/);
-  assert.match(html, /id="jpeg-quality"/);
-  assert.match(js, /ZenvoraHistory\\.get/);
-  assert.match(js, /ZenvoraHistory\\.save/);
-  assert.match(js, /URLSearchParams\\(location\\.search\\)/);
-  assert.match(js, /getFullYear/);
-  assert.match(js, /getHours/);
-  assert.match(js, /canvasToDataUrlAsync/);
-  assert.match(js, /jpegQuality:quality/);
+  assert.ok(html.includes('src="capture-history.js"'));
+  assert.ok(html.includes('id="open-history"'));
+  assert.ok(html.includes('id="filename-template"'));
+  assert.ok(html.includes("Your device date and time are added automatically"));
+  assert.ok(html.includes('id="jpeg-quality"'));
+  assert.ok(js.includes("ZenvoraHistory.get"));
+  assert.ok(js.includes("ZenvoraHistory.save"));
+  assert.ok(js.includes("URLSearchParams(location.search)"));
+  assert.ok(js.includes("getFullYear"));
+  assert.ok(js.includes("getHours"));
+  assert.ok(js.includes("canvasToDataUrlAsync"));
+  assert.ok(js.includes("jpegQuality:quality"));
 });
 
 test("popup exposes capture history without adding host permissions", () => {
