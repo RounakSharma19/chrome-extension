@@ -13,7 +13,7 @@ function applyEditorTheme(theme){document.body.dataset.theme=theme==="dark"?"dar
 chrome.storage.sync.get(["uiTheme","filenameBase","jpegQuality"],result=>{const failed=Boolean(chrome.runtime.lastError);applyEditorTheme(failed?"light":result.uiTheme||"light");$("filename-template").value=!failed&&typeof result.filenameBase==="string"?result.filenameBase:"";$("jpeg-quality").value=!failed&&Number.isFinite(result.jpegQuality)?Math.max(40,Math.min(100,result.jpegQuality)):95;$("jpeg-quality-value").textContent=$("jpeg-quality").value+"%";if(failed)setStatus("Preferences unavailable; using defaults for this session.");});
 themeButton.addEventListener("click",()=>{const next=document.body.dataset.theme==="dark"?"light":"dark";applyEditorTheme(next);chrome.storage.sync.set({uiTheme:next});});
 $("open-history").addEventListener("click",()=>chrome.tabs.create({url:chrome.runtime.getURL("history.html")}));
-$("filename-template").addEventListener("change",()=>chrome.storage.sync.set({filenameTemplate:$("filename-template").value.trim()||"{title}-{date}"},()=>{if(chrome.runtime.lastError)setStatus("Filename preference could not be saved.");}));
+$("filename-template").addEventListener("change",()=>chrome.storage.sync.set({filenameBase:$("filename-template").value.trim()},()=>{if(chrome.runtime.lastError)setStatus("Filename preference could not be saved.");}));
 $("jpeg-quality").addEventListener("input",()=>{$("jpeg-quality-value").textContent=$("jpeg-quality").value+"%";});
 $("jpeg-quality").addEventListener("change",()=>chrome.storage.sync.set({jpegQuality:Number($("jpeg-quality").value)},()=>{if(chrome.runtime.lastError)setStatus("JPEG quality preference could not be saved.");}));
 
