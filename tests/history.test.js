@@ -62,3 +62,22 @@ test("JPEG quality is clamped before canvas encoding", () => {
   const source = read("offscreen.js");
   assert.match(source, /Math\.max\(0\.4, Math\.min\(1, jpegQuality\)\)/);
 });
+
+test("individual history deletion requires explicit permanent-delete confirmation", () => {
+  const script = read("history.js");
+  assert.ok(script.includes("Permanently delete this saved screenshot? This action cannot be undone."));
+  assert.ok(script.includes("if(!confirmed)return"));
+  assert.ok(script.includes("ZenvoraHistory.remove(record.id)"));
+});
+
+test("text annotations can be cleared and repositioned after placement", () => {
+  const html = read("editor.html");
+  const script = read("editor.js");
+  assert.ok(html.includes('id="clear-text"'));
+  assert.ok(html.includes('data-tool="underline"'));
+  assert.ok(html.includes('data-tool="number"'));
+  assert.ok(script.includes('$("clear-text").addEventListener("click"'));
+  assert.ok(script.includes("function drawActiveText()"));
+  assert.ok(script.includes("textDrag={point:p,origin:{x:activeText.x,y:activeText.y}}"));
+  assert.ok(script.includes('setStatus("Text added. Select the Text tool and drag the text to reposition it.")'));
+});

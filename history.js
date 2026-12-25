@@ -17,7 +17,7 @@ async function render(){
       const meta=document.createElement("div");meta.className="meta";meta.textContent=new Date(record.createdAt).toLocaleString()+" · "+record.width+" × "+record.height;
       const buttons=document.createElement("div");buttons.className="buttons";
       const open=document.createElement("button");open.textContent="Open in editor";open.addEventListener("click",()=>chrome.tabs.create({url:chrome.runtime.getURL("editor.html?historyId="+encodeURIComponent(record.id))}));
-      const remove=document.createElement("button");remove.textContent="Delete";remove.addEventListener("click",async()=>{await ZenvoraHistory.remove(record.id);await render();});
+      const remove=document.createElement("button");remove.textContent="Delete";remove.addEventListener("click",async()=>{const confirmed=confirm("Permanently delete this saved screenshot? This action cannot be undone.");if(!confirmed)return;try{await ZenvoraHistory.remove(record.id);await render();}catch(error){statusEl.textContent=error.message||"Could not delete this capture.";}});
       buttons.append(open,remove);body.append(title,meta,buttons);card.append(image,body);grid.append(card);
     }
   }catch(error){statusEl.textContent=error.message||"Could not read local capture history.";}
