@@ -29,7 +29,7 @@ test("history page loads local history module and exposes management controls", 
   assert.match(script, /confirm\(/);
 });
 
-test("editor integrates history restore, auto-save, filename tokens and JPEG quality", () => {
+test("editor integrates history restore, automatic local date/time filenames and JPEG quality", () => {
   const html = read("editor.html");
   const js = read("editor.js");
   assert.match(html, /capture-history\.js/);
@@ -48,8 +48,10 @@ test("editor integrates history restore, auto-save, filename tokens and JPEG qua
 test("popup exposes capture history without adding host permissions", () => {
   const card = read("popup-card.html");
   const popup = read("popup.js");
+  const popupHtml = read("popup.html");
   const manifest = JSON.parse(read("manifest.json"));
-  assert.match(card, /id="open-history"/);
+  assert.doesNotMatch(card, /id="open-history"/);
+  assert.match(popupHtml, /id="open-history"/);
   assert.match(popup, /history\.html/);
   assert.ok(!manifest.permissions.includes("unlimitedStorage"));
   assert.ok(!manifest.permissions.includes("tabs"));
