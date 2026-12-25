@@ -20,7 +20,7 @@ button,select,input{font:inherit}button{cursor:pointer}.shell{overflow:hidden;bo
 .switch{position:relative;width:40px;height:23px;flex:0 0 auto}.switch input{position:absolute;width:1px;height:1px;opacity:0}.switch-track{position:absolute;inset:0;border-radius:99px;background:#818aa6;transition:.2s}.switch-track:after{position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 5px #0003;content:"";transition:.2s}.switch input:checked+.switch-track{background:linear-gradient(90deg,var(--accent),var(--accent2))}.switch input:checked+.switch-track:after{transform:translateX(17px)}.switch input:focus-visible+.switch-track{outline:2px solid var(--accent);outline-offset:3px}
 .primary{display:flex;width:100%;align-items:center;justify-content:center;gap:9px;margin-top:16px;padding:13px 15px;border:0;border-radius:13px;background:linear-gradient(105deg,var(--accent),var(--pink) 55%,var(--accent2));color:#fff;font-size:12px;font-weight:850;letter-spacing:.01em;box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 30%,transparent);transition:.2s}.primary:hover{filter:brightness(1.08);transform:translateY(-2px);box-shadow:0 12px 28px color-mix(in srgb,var(--accent) 34%,transparent)}.primary:active{transform:translateY(0)}.primary:disabled{cursor:wait;opacity:.65}.primary svg{width:17px;height:17px}
 .status{min-height:18px;margin:10px 1px 0;color:var(--muted);font-size:10px}.status[data-state=error]{color:var(--bad)}.status[data-state=success]{color:var(--good)}.progress{height:4px;margin-top:7px;overflow:hidden;border-radius:99px;background:var(--surface2)}.bar{width:0;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--pink),var(--accent2));transition:width .25s}
-.bottom{display:flex;align-items:center;justify-content:space-between;padding:11px 19px;border-top:1px solid var(--line);color:var(--muted);font-size:9px}.bottom a{color:var(--accent);font-weight:800;text-decoration:none}.bottom a:hover{text-decoration:underline}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.bottom{display:flex;align-items:center;justify-content:space-between;padding:11px 19px;border-top:1px solid var(--line);color:var(--muted);font-size:9px}.bottom nav{display:flex;align-items:center;gap:14px}.bottom a,.bottom button{display:inline-flex;align-items:center;gap:5px;padding:0;border:0;background:none;color:var(--accent);font-size:9px;font-weight:800;text-decoration:none}.bottom a:hover,.bottom button:hover{text-decoration:underline}.bottom button svg{width:13px;height:13px}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 </style>
 </head>
 <body data-theme="light">
@@ -33,7 +33,7 @@ button,select,input{font:inherit}button{cursor:pointer}.shell{overflow:hidden;bo
       <div class="intro"><h1>Capture this page</h1><p>Choose an area and export it in your preferred format.</p></div>
       <div id="card-root"></div>
     </section>
-    <footer class="bottom"><span>Processed locally on your device</span><a href="welcome.html" target="_blank">Help & tips ↗</a></footer>
+    <footer class="bottom"><span>Processed locally on your device</span><nav aria-label="More options"><button id="open-history" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>Capture history</button><a href="welcome.html" target="_blank">Help & tips ↗</a></nav></footer>
   </main>
   <script src="popup.js"></script>
 </body>
