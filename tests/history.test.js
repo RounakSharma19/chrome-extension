@@ -26,7 +26,9 @@ test("history page loads local history module and exposes management controls", 
   assert.match(script, /ZenvoraHistory\.clear/);
   assert.match(script, /Open in editor/);
   assert.match(script, /historyId=/);
-  assert.match(html, /id="confirm-dialog"/);\n  assert.match(script, /askConfirmation\(/);\n  assert.doesNotMatch(script, /\\bconfirm\\(/);
+  assert.match(html, /id="confirm-dialog"/);
+  assert.match(script, /askConfirmation\(/);
+  assert.doesNotMatch(script, /\bconfirm\(/);
 });
 
 test("editor integrates history restore, automatic local date/time filenames and JPEG quality", () => {
@@ -65,7 +67,8 @@ test("JPEG quality is clamped before canvas encoding", () => {
 
 test("individual history deletion requires explicit permanent-delete confirmation", () => {
   const script = read("history.js");
-  assert.ok(script.includes("Permanently delete this saved screenshot? This action cannot be undone."));
+  assert.ok(script.includes("Delete this capture?"));
+  assert.ok(script.includes("await askConfirmation("));
   assert.ok(script.includes("if(!confirmed)return"));
   assert.ok(script.includes("ZenvoraHistory.remove(record.id)"));
 });
