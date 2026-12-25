@@ -29,27 +29,30 @@ test("history page loads local history module and exposes management controls", 
   assert.match(script, /confirm\(/);
 });
 
-test("editor integrates history restore, auto-save, filename tokens and JPEG quality", () => {
+test("editor integrates history restore, automatic local date/time filenames and JPEG quality", () => {
   const html = read("editor.html");
   const js = read("editor.js");
-  assert.match(html, /capture-history\.js/);
-  assert.match(html, /id="open-history"/);
-  assert.match(html, /id="filename-template"/);
-  assert.match(html, /id="jpeg-quality"/);
-  assert.match(js, /ZenvoraHistory\.get/);
-  assert.match(js, /ZenvoraHistory\.save/);
-  assert.match(js, /URLSearchParams\(location\.search\)/);
-  assert.match(js, /\{title\}/);
-  assert.match(js, /\{date\}/);
-  assert.match(js, /\{time\}/);
-  assert.match(js, /jpegQuality:quality/);
+  assert.ok(html.includes('src="capture-history.js"'));
+  assert.ok(html.includes('id="open-history"'));
+  assert.ok(html.includes('id="filename-template"'));
+  assert.ok(html.includes("Your device date and time are added automatically"));
+  assert.ok(html.includes('id="jpeg-quality"'));
+  assert.ok(js.includes("ZenvoraHistory.get"));
+  assert.ok(js.includes("ZenvoraHistory.save"));
+  assert.ok(js.includes("URLSearchParams(location.search)"));
+  assert.ok(js.includes("getFullYear"));
+  assert.ok(js.includes("getHours"));
+  assert.ok(js.includes("canvasToDataUrlAsync"));
+  assert.ok(js.includes("jpegQuality:quality"));
 });
 
 test("popup exposes capture history without adding host permissions", () => {
   const card = read("popup-card.html");
   const popup = read("popup.js");
+  const popupHtml = read("popup.html");
   const manifest = JSON.parse(read("manifest.json"));
-  assert.match(card, /id="open-history"/);
+  assert.doesNotMatch(card, /id="open-history"/);
+  assert.match(popupHtml, /id="open-history"/);
   assert.match(popup, /history\.html/);
   assert.ok(!manifest.permissions.includes("unlimitedStorage"));
   assert.ok(!manifest.permissions.includes("tabs"));
@@ -57,5 +60,5 @@ test("popup exposes capture history without adding host permissions", () => {
 
 test("JPEG quality is clamped before canvas encoding", () => {
   const source = read("offscreen.js");
-  assert.match(source, /Math\.max\(0\.4, Math\.min\(1, message\.jpegQuality\)\)/);
+  assert.match(source, /Math\.max\(0\.4, Math\.min\(1, jpegQuality\)\)/);
 });

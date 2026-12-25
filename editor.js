@@ -10,10 +10,10 @@ let cropRect=null,cropDrag=null,textPoint=null,historyRecordId=null;
 const $=id=>document.getElementById(id);
 const themeButton=$("editor-theme");
 function applyEditorTheme(theme){document.body.dataset.theme=theme==="dark"?"dark":"light";themeButton.textContent=theme==="dark"?"☼ Light":"◐ Dark";themeButton.setAttribute("aria-label",theme==="dark"?"Switch to light theme":"Switch to dark theme");}
-chrome.storage.sync.get(["uiTheme","filenameTemplate","jpegQuality"],result=>{const failed=Boolean(chrome.runtime.lastError);applyEditorTheme(failed?"light":result.uiTheme||"light");$("filename-template").value=!failed&&typeof result.filenameTemplate==="string"?result.filenameTemplate:"{title}-{date}";$("jpeg-quality").value=!failed&&Number.isFinite(result.jpegQuality)?Math.max(40,Math.min(100,result.jpegQuality)):95;$("jpeg-quality-value").textContent=$("jpeg-quality").value+"%";if(failed)setStatus("Preferences unavailable; using defaults for this session.");});
+chrome.storage.sync.get(["uiTheme","filenameBase","jpegQuality"],result=>{const failed=Boolean(chrome.runtime.lastError);applyEditorTheme(failed?"light":result.uiTheme||"light");$("filename-template").value=!failed&&typeof result.filenameBase==="string"?result.filenameBase:"";$("jpeg-quality").value=!failed&&Number.isFinite(result.jpegQuality)?Math.max(40,Math.min(100,result.jpegQuality)):95;$("jpeg-quality-value").textContent=$("jpeg-quality").value+"%";if(failed)setStatus("Preferences unavailable; using defaults for this session.");});
 themeButton.addEventListener("click",()=>{const next=document.body.dataset.theme==="dark"?"light":"dark";applyEditorTheme(next);chrome.storage.sync.set({uiTheme:next});});
 $("open-history").addEventListener("click",()=>chrome.tabs.create({url:chrome.runtime.getURL("history.html")}));
-$("filename-template").addEventListener("change",()=>chrome.storage.sync.set({filenameTemplate:$("filename-template").value.trim()||"{title}-{date}"},()=>{if(chrome.runtime.lastError)setStatus("Filename preference could not be saved.");}));
+$("filename-template").addEventListener("change",()=>chrome.storage.sync.set({filenameBase:$("filename-template").value.trim()},()=>{if(chrome.runtime.lastError)setStatus("Filename preference could not be saved.");}));
 $("jpeg-quality").addEventListener("input",()=>{$("jpeg-quality-value").textContent=$("jpeg-quality").value+"%";});
 $("jpeg-quality").addEventListener("change",()=>chrome.storage.sync.set({jpegQuality:Number($("jpeg-quality").value)},()=>{if(chrome.runtime.lastError)setStatus("JPEG quality preference could not be saved.");}));
 
@@ -190,18 +190,63 @@ if(historyId){
  chrome.runtime.onMessage.addListener(message=>{if(message.type==="EDITOR_INIT")loadCapture(message);});
  chrome.runtime.sendMessage({type:"EDITOR_READY"},response=>{if(chrome.runtime.lastError){setStatus("Waiting for capture data…");return;}if(response?.capture)loadCapture(response.capture);});
 }
-function resolveFilenameTemplate(title){
- const now=new Date(),date=now.toISOString().slice(0,10),time=now.toTimeString().slice(0,8).replace(/:/g,"-");
- const template=$("filename-template").value.trim()||"{title}-{date}";
- return template.replaceAll("{title}",title||"capture").replaceAll("{date}",date).replaceAll("{time}",time).replace(/[<>:"/\\|?*\\u0000-\\u001F]/g,"").replace(/[. ]+$/g,"").trim().slice(0,80)||"capture";
+function resolveExportFilename(pageTitle){
+ const now=new Date();
+ const pad=value=>String(value).padStart(2,"0");
+ const date=[now.getFullYear(),pad(now.getMonth()+1),pad(now.getDate())].join("-");
+ const time=[pad(now.getHours()),pad(now.getMinutes()),pad(now.getSeconds())].join("-");
+ const entered=$("filename-template").value.trim();
+ const base=(entered||pageTitle||"Zenvora-capture").replace(/[<>:"/\\|?*\u0000-\u001F]/g,"").replace(/[. ]+$/g,"").trim().replace(/\s+/g,"-").slice(0,70)||"capture";
+ return base+"_"+date+"_"+time;
 }
-exportButton.addEventListener("click",()=>{
- if(!canvas.width){setStatus("There is no screenshot to export.");return;}
- exportButton.disabled=true;setStatus("Preparing your edited export…");const mime=formatSelect.value==="jpeg"?"image/jpeg":"image/png",quality=Number($("jpeg-quality").value)/100,image=canvas.toDataURL(mime,quality),title=resolveFilenameTemplate(activeCapture?.title||"Zenvora-capture");
- persistCurrentCapture().catch(error=>setStatus("Export continuing; history update failed: "+error.message));
- chrome.runtime.sendMessage({type:"EDITOR_EXPORT",image,format:formatSelect.value,title,jpegQuality:quality},response=>{
-  exportButton.disabled=false;if(chrome.runtime.lastError||!response?.ok)setStatus(response?.error||"Export could not be started.");else setStatus("Export started. Check your Downloads folder.");
+function canvasToDataUrlAsync(sourceCanvas,mime,quality){
+ return new Promise((resolve,reject)=>{
+  sourceCanvas.toBlob(blob=>{
+   if(!blob){reject(new Error("The screenshot could not be prepared for export."));return;}
+   const reader=new FileReader();
+   reader.onerror=()=>reject(new Error("The screenshot could not be encoded for export."));
+   reader.onload=()=>resolve(reader.result);
+   reader.readAsDataURL(blob);
+  },mime,quality);
  });
+}
+exportButton.addEventListener("click",async()=>{
+ if(!canvas.width){setStatus("There is no screenshot to export.");return;}
+ exportButton.disabled=true;
+ const originalLabel=exportButton.textContent;
+ exportButton.textContent="Preparing export…";
+ setStatus("Preparing your file. Large screenshots may take a little longer.");
+ const format=formatSelect.value,quality=Number($("jpeg-quality").value)/100;
+ const mime=format==="jpeg"?"image/jpeg":"image/png";
+ try{
+  const [image]=await Promise.all([
+   canvasToDataUrlAsync(canvas,mime,quality),
+   persistCurrentCapture().catch(error=>{setStatus("Export continues, but history could not be updated: "+error.message);})
+  ]);
+  const title=resolveExportFilename(activeCapture?.title||"Zenvora-capture");
+  chrome.runtime.sendMessage({type:"EDITOR_EXPORT",image,format,title,jpegQuality:quality},response=>{
+   if(chrome.runtime.lastError||!response?.ok){
+    exportButton.disabled=false;exportButton.textContent=originalLabel;
+    setStatus(response?.error||"Export could not be started.");
+    return;
+   }
+   exportButton.textContent="Exporting…";
+   setStatus("Exporting your file. This button will update when the download is ready.");
+  });
+ }catch(error){
+  exportButton.disabled=false;exportButton.textContent=originalLabel;
+  setStatus(error instanceof Error?error.message:"Export could not be prepared.");
+ }
+});
+chrome.runtime.onMessage.addListener(message=>{
+ if(message.type==="DOWNLOAD_COMPLETE"){
+  exportButton.disabled=false;exportButton.textContent="Export capture";
+  setStatus("Your file is ready in Downloads.");
+ }
+ if(message.type==="EXPORT_ERROR"||message.type==="CAPTURE_ERROR"){
+  exportButton.disabled=false;exportButton.textContent="Export capture";
+  setStatus(message.message||"The export failed.");
+ }
 });
 copyButton.addEventListener("click",async()=>{
  if(!canvas.width){setStatus("There is no screenshot to copy.");return;}copyButton.disabled=true;

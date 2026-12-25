@@ -35,7 +35,7 @@ async function exportCapture(message) {
       throw new Error("The selected export format is not supported.");
     }
 
-    await exportImage(canvases, message.title, message.format);
+    await exportImage(canvases, message.title, message.format, message.jpegQuality);
   } catch (error) {
     console.error("Screenshot export failed:", error);
     chrome.runtime.sendMessage({
@@ -119,15 +119,15 @@ async function exportPdf(canvases, title) {
         canvas.width > canvas.height ? "landscape" : "portrait");
     }
 
-    const imageData = await canvasToDataUrl(canvas);
-    pdf.addImage(imageData, "PNG", 0, 0, canvas.width, canvas.height);
+    const imageData = await canvasToDataUrl(canvas, 0.88);
+    pdf.addImage(imageData, "JPEG", 0, 0, canvas.width, canvas.height, undefined, "FAST");
   }
 
   const blob = pdf.output("blob");
   await downloadBlob(blob, title, "pdf");
 }
 
-async function exportImage(canvases, title, format) {
+async function exportImage(canvases, title, format, jpegQuality = 0.95) {
   const width = Math.max(...canvases.map((canvas) => canvas.width));
   const height = canvases.reduce((total, canvas) => total + canvas.height, 0);
 
@@ -144,14 +144,16 @@ async function exportImage(canvases, title, format) {
   const mimeType = format === "jpeg" ? "image/jpeg" : "image/png";
   const blob = await output.convertToBlob({
     type: mimeType,
-    ...(format === "jpeg" ? { quality: Number.isFinite(message.jpegQuality) ? Math.max(0.4, Math.min(1, message.jpegQuality)) : 0.95 } : {})
+    ...(format === "jpeg" ? { quality: Number.isFinite(jpegQuality) ? Math.max(0.4, Math.min(1, jpegQuality)) : 0.95 } : {})
   });
 
   await downloadBlob(blob, title, format);
 }
 
-async function canvasToDataUrl(canvas) {
-  const blob = await canvas.convertToBlob({ type: "image/png" });
+async function canvasToDataUrl(canvas, quality = 0.88) {
+  // JPEG keeps multi-screen PDF exports substantially smaller than embedding
+  // full-resolution PNG data URLs, reducing memory pressure and encoding time.
+  const blob = await canvas.convertToBlob({ type: "image/jpeg", quality });
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("Unable to encode a screenshot for PDF export."));
