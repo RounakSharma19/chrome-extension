@@ -107,6 +107,7 @@ canvas.addEventListener("pointerdown",e=>{
 });
 canvas.addEventListener("pointermove",e=>{
  if(!drawing)return;const p=point(e);
+ if(tool==="text"&&textDrag&&activeText&&baseImage){ctx.putImageData(baseImage,0,0);activeText.x=Math.max(0,Math.min(canvas.width-activeText.width,textDrag.origin.x+p.x-textDrag.point.x));activeText.y=Math.max(0,Math.min(canvas.height-activeText.height,textDrag.origin.y+p.y-textDrag.point.y));drawActiveText();return;}
  if(tool==="crop"&&cropDrag){
   const d=cropDrag,dx=p.x-d.point.x,dy=p.y-d.point.y,r=d.original||{x:d.point.x,y:d.point.y,w:0,h:0};
   if(d.kind==="new")cropRect=normalized(d.point,p);
@@ -124,6 +125,7 @@ canvas.addEventListener("pointermove",e=>{
 });
 function finishPointer(e){
  if(!drawing)return;drawing=false;const end=point(e);
+ if(tool==="text"&&textDrag){snapshot();textDrag=null;setStatus("Text moved. You can undo this change.");return;}
  if(tool==="crop"){cropDrag=null;if(cropRect&&cropRect.w>=3&&cropRect.h>=3){const r=cropRect,x=Math.max(0,Math.round(r.x)),y=Math.max(0,Math.round(r.y)),w=Math.min(canvas.width-x,Math.round(r.w)),h=Math.min(canvas.height-y,Math.round(r.h));const data=ctx.getImageData(x,y,w,h);canvas.width=w;canvas.height=h;ctx.putImageData(data,0,0);snapshot();setStatus("Crop applied. You can undo it at any time.");}else if(baseImage){ctx.putImageData(baseImage,0,0);setStatus("Drag across a larger area to crop.");}cropRect=null;baseImage=null;return;}
  if(["arrow","line","rect","ellipse","underline"].includes(tool)){ctx.putImageData(baseImage,0,0);drawShape(start,end);}
  if(tool==="blur"||tool==="pixelate"){ctx.putImageData(baseImage,0,0);const r=normalized(start,end);if(r.w>3&&r.h>3){if(tool==="blur")applyBlur(r);else applyPixelate(r);}}
