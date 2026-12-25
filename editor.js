@@ -58,12 +58,30 @@ function point(e){const r=canvas.getBoundingClientRect();return{x:Math.max(0,Mat
 function normalized(a,b){return{x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(b.x-a.x),h:Math.abs(b.y-a.y)};}
 function drawArrow(a,b){const angle=Math.atan2(b.y-a.y,b.x-a.x),head=Math.max(12,Number(sizeInput.value)*3);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.moveTo(b.x,b.y);ctx.lineTo(b.x-head*Math.cos(angle-Math.PI/6),b.y-head*Math.sin(angle-Math.PI/6));ctx.moveTo(b.x,b.y);ctx.lineTo(b.x-head*Math.cos(angle+Math.PI/6),b.y-head*Math.sin(angle+Math.PI/6));ctx.stroke();}
 function drawShape(a,b){
- ctx.strokeStyle=colorInput.value;ctx.lineWidth=Number(sizeInput.value);ctx.lineCap="round";ctx.lineJoin="round";
+ const width=Math.max(2,Math.abs(b.x-a.x)),height=Math.max(2,Math.abs(b.y-a.y)),cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
+ ctx.save();ctx.strokeStyle=colorInput.value;ctx.fillStyle=colorInput.value;ctx.lineWidth=Number(sizeInput.value);ctx.lineCap="round";ctx.lineJoin="round";
+ const polygon=points=>{ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);points.slice(1).forEach(p=>ctx.lineTo(p[0],p[1]));ctx.closePath();ctx.stroke();};
  if(tool==="arrow")drawArrow(a,b);
- if(tool==="line"){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
- if(tool==="rect"){const r=normalized(a,b);ctx.strokeRect(r.x,r.y,r.w,r.h);}
- if(tool==="ellipse"){ctx.beginPath();ctx.ellipse((a.x+b.x)/2,(a.y+b.y)/2,Math.abs(b.x-a.x)/2,Math.abs(b.y-a.y)/2,0,0,Math.PI*2);ctx.stroke();}
- if(tool==="underline"){ctx.beginPath();ctx.moveTo(a.x,b.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+ else if(tool==="line"){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+ else if(tool==="rect"){const r=normalized(a,b);ctx.strokeRect(r.x,r.y,r.w,r.h);}
+ else if(tool==="ellipse"){ctx.beginPath();ctx.ellipse(cx,cy,width/2,height/2,0,0,Math.PI*2);ctx.stroke();}
+ else if(tool==="underline"){ctx.beginPath();ctx.moveTo(a.x,b.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+ else if(tool==="dashed"||tool==="dotted"){ctx.setLineDash(tool==="dashed"?[12,7]:[2,7]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([]);}
+ else if(tool==="doubleArrow"){drawArrow(a,b);drawArrow(b,a);}
+ else if(tool==="triangle")polygon([[cx,a.y],[b.x,b.y],[a.x,b.y]]);
+ else if(tool==="diamond")polygon([[cx,a.y],[b.x,cy],[cx,b.y],[a.x,cy]]);
+ else if(tool==="star"){
+  const points=[];for(let i=0;i<10;i++){const radius=i%2?Math.min(width,height)*.22:Math.min(width,height)*.48;const angle=-Math.PI/2+i*Math.PI/5;points.push([cx+Math.cos(angle)*radius,cy+Math.sin(angle)*radius]);}polygon(points);
+ }
+ else if(tool==="check"){ctx.beginPath();ctx.moveTo(a.x,a.y+height*.52);ctx.lineTo(a.x+width*.38,b.y);ctx.lineTo(b.x,b.y-height*.9);ctx.stroke();}
+ else if(tool==="cross"){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.moveTo(b.x,a.y);ctx.lineTo(a.x,b.y);ctx.stroke();}
+ else if(tool==="speech"){
+  const r=normalized(a,b),tail=Math.min(18,r.w*.18);ctx.beginPath();ctx.moveTo(r.x+8,r.y);ctx.lineTo(r.x+r.w-8,r.y);ctx.quadraticCurveTo(r.x+r.w,r.y,r.x+r.w,r.y+8);ctx.lineTo(r.x+r.w,r.y+r.h-12);ctx.quadraticCurveTo(r.x+r.w,r.y+r.h,r.x+r.w-10,r.y+r.h);ctx.lineTo(r.x+tail+8,r.y+r.h);ctx.lineTo(r.x+tail,r.y+r.h+tail);ctx.lineTo(r.x+tail-2,r.y+r.h);ctx.lineTo(r.x+8,r.y+r.h);ctx.quadraticCurveTo(r.x,r.y+r.h,r.x,r.y+r.h-8);ctx.lineTo(r.x,r.y+8);ctx.quadraticCurveTo(r.x,r.y,r.x+8,r.y);ctx.stroke();
+ }
+ else if(tool==="cloud"){
+  const r=normalized(a,b),x=r.x,y=r.y,w=r.w,h=r.h;ctx.beginPath();ctx.moveTo(x+w*.22,y+h*.78);ctx.bezierCurveTo(x-w*.02,y+h*.78,x-w*.04,y+h*.42,x+w*.2,y+h*.36);ctx.bezierCurveTo(x+w*.22,y+h*.08,x+w*.52,y+h*.02,x+w*.62,y+h*.25);ctx.bezierCurveTo(x+w*.9,y+h*.12,x+w*1.08,y+h*.38,x+w*.88,y+h*.58);ctx.bezierCurveTo(x+w*1.02,y+h*.88,x+w*.76,y+h*.98,x+w*.58,y+h*.82);ctx.bezierCurveTo(x+w*.42,y+h*1.02,x+w*.2,y+h*.95,x+w*.22,y+h*.78);ctx.stroke();
+ }
+ ctx.restore();
 }
 function drawCropOverlay(){
  if(!baseImage||!cropRect)return;ctx.putImageData(baseImage,0,0);
@@ -118,7 +136,7 @@ canvas.addEventListener("pointermove",e=>{
  }
  if(tool==="pen"||tool==="highlight"){
   ctx.strokeStyle=colorInput.value;ctx.globalAlpha=tool==="highlight"?.28:1;ctx.lineWidth=tool==="highlight"?Number(sizeInput.value)*4:Number(sizeInput.value);ctx.lineCap="round";ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();ctx.globalAlpha=1;last=p;
- }else if(["arrow","line","rect","ellipse","underline"].includes(tool)){
+ }else if(["arrow","line","rect","ellipse","underline","dashed","dotted","doubleArrow","triangle","diamond","star","check","cross","speech","cloud"].includes(tool)){
   ctx.putImageData(baseImage,0,0);drawShape(start,p);
  }else if(tool==="blur"||tool==="pixelate"){
   ctx.putImageData(baseImage,0,0);const r=normalized(start,p);ctx.fillStyle="rgba(91,92,226,.20)";ctx.fillRect(r.x,r.y,r.w,r.h);ctx.strokeStyle="#5b5ce2";ctx.setLineDash([6,4]);ctx.strokeRect(r.x,r.y,r.w,r.h);ctx.setLineDash([]);
@@ -130,7 +148,7 @@ function finishPointer(e){
  if(tool==="crop"){cropDrag=null;if(cropRect&&cropRect.w>=3&&cropRect.h>=3){const r=cropRect,x=Math.max(0,Math.round(r.x)),y=Math.max(0,Math.round(r.y)),w=Math.min(canvas.width-x,Math.round(r.w)),h=Math.min(canvas.height-y,Math.round(r.h));const data=ctx.getImageData(x,y,w,h);canvas.width=w;canvas.height=h;ctx.putImageData(data,0,0);snapshot();setStatus("Crop applied. You can undo it at any time.");}else if(baseImage){ctx.putImageData(baseImage,0,0);setStatus("Drag across a larger area to crop.");}cropRect=null;baseImage=null;return;}
  if(["arrow","line","rect","ellipse","underline"].includes(tool)){ctx.putImageData(baseImage,0,0);drawShape(start,end);}
  if(tool==="blur"||tool==="pixelate"){ctx.putImageData(baseImage,0,0);const r=normalized(start,end);if(r.w>3&&r.h>3){if(tool==="blur")applyBlur(r);else applyPixelate(r);}}
- if(tool==="pen"||tool==="highlight"||["arrow","line","rect","ellipse","underline","blur","pixelate"].includes(tool))snapshot();
+ if(tool==="pen"||tool==="highlight"||["arrow","line","rect","ellipse","underline","dashed","dotted","doubleArrow","triangle","diamond","star","check","cross","speech","cloud","blur","pixelate"].includes(tool))snapshot();
  start=null;last=null;baseImage=null;
 }
 canvas.addEventListener("pointerup",finishPointer);canvas.addEventListener("pointercancel",()=>{if(baseImage)ctx.putImageData(baseImage,0,0);drawing=false;start=null;cropDrag=null;cropRect=null;baseImage=null;});
