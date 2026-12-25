@@ -62,7 +62,8 @@ function drawShape(a,b){
  if(tool==="arrow")drawArrow(a,b);
  if(tool==="line"){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
  if(tool==="rect"){const r=normalized(a,b);ctx.strokeRect(r.x,r.y,r.w,r.h);}
- if(tool==="ellipse"){ctx.beginPath();ctx.ellipse((a.x+b.x)/2,(a.y+b.y)/2,Math.abs(b.x-a.x)/2,Math.abs(b.y-a.y)/2,0,0,Math.PI*2);ctx.stroke();}\n if(tool==="underline"){ctx.beginPath();ctx.moveTo(a.x,b.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+ if(tool==="ellipse"){ctx.beginPath();ctx.ellipse((a.x+b.x)/2,(a.y+b.y)/2,Math.abs(b.x-a.x)/2,Math.abs(b.y-a.y)/2,0,0,Math.PI*2);ctx.stroke();}
+ if(tool==="underline"){ctx.beginPath();ctx.moveTo(a.x,b.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
 }
 function drawCropOverlay(){
  if(!baseImage||!cropRect)return;ctx.putImageData(baseImage,0,0);
