@@ -32,16 +32,17 @@ test("history page loads local history module and exposes management controls", 
 test("editor integrates history restore, automatic local date/time filenames and JPEG quality", () => {
   const html = read("editor.html");
   const js = read("editor.js");
-  assert.match(html, /capture-history\.js/);
+  assert.match(html, /capture-history\\.js/);
   assert.match(html, /id="open-history"/);
   assert.match(html, /id="filename-template"/);
+  assert.match(html, /Your device date and time are added automatically/);
   assert.match(html, /id="jpeg-quality"/);
-  assert.match(js, /ZenvoraHistory\.get/);
-  assert.match(js, /ZenvoraHistory\.save/);
-  assert.match(js, /URLSearchParams\(location\.search\)/);
-  assert.match(js, /\{title\}/);
-  assert.match(js, /\{date\}/);
-  assert.match(js, /\{time\}/);
+  assert.match(js, /ZenvoraHistory\\.get/);
+  assert.match(js, /ZenvoraHistory\\.save/);
+  assert.match(js, /URLSearchParams\\(location\\.search\\)/);
+  assert.match(js, /getFullYear/);
+  assert.match(js, /getHours/);
+  assert.match(js, /canvasToDataUrlAsync/);
   assert.match(js, /jpegQuality:quality/);
 });
 
@@ -59,5 +60,5 @@ test("popup exposes capture history without adding host permissions", () => {
 
 test("JPEG quality is clamped before canvas encoding", () => {
   const source = read("offscreen.js");
-  assert.match(source, /Math\.max\(0\.4, Math\.min\(1, message\.jpegQuality\)\)/);
+  assert.match(source, /Math\.max\(0\.4, Math\.min\(1, jpegQuality\)\)/);
 });
