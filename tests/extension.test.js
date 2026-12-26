@@ -7,11 +7,11 @@ const vm = require("node:vm");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
-test("Manifest is valid Chrome Manifest V3 for Zenvora 1.2.0", () => {
+test("Manifest is valid Chrome Manifest V3 for Zenvora 1.3.0", () => {
   const manifest = JSON.parse(read("manifest.json"));
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.name, "Zenvora");
-  assert.equal(manifest.version, "1.2.0");
+  assert.equal(manifest.version, "1.3.0");
   assert.equal(manifest.background.service_worker, "background.js");
   assert.equal(manifest.action.default_popup, "popup.html");
 });
