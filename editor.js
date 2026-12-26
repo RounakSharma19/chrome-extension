@@ -133,7 +133,7 @@ function applyPixelate(r){
 }
 canvas.addEventListener("pointerdown",e=>{
  if(!canvas.width)return;const p=point(e);
- if(tool==="select"){const hit=annotationStore.hitTest(p.x,p.y);if(hit){if(e.shiftKey){const ids=annotationStore.selectedIds.includes(hit.id)?annotationStore.selectedIds.filter(id=>id!==hit.id):[...annotationStore.selectedIds,hit.id];annotationStore.selectMany(ids);}else if(!annotationStore.selectedIds.includes(hit.id))annotationStore.select(hit.id);const selected=annotationStore.selectedItems(),item=annotationStore.get(hit.id),resize=Math.abs(p.x-(item.x+item.width))<12&&Math.abs(p.y-(item.y+item.height))<12;annotationDrag={ids:selected.map(value=>value.id),id:hit.id,point:p,origin:{x:item.x,y:item.y,width:item.width,height:item.height},resize};drawing=true;canvas.setPointerCapture(e.pointerId);}else{annotationStore.clearSelection();}renderAnnotations();return;}
+ if(tool==="select"){const hit=annotationStore.hitTest(p.x,p.y);if(hit){if(e.shiftKey){const ids=annotationStore.selectedIds.includes(hit.id)?annotationStore.selectedIds.filter(id=>id!==hit.id):[...annotationStore.selectedIds,hit.id];annotationStore.selectMany(ids);}else if(!annotationStore.selectedIds.includes(hit.id))annotationStore.select(hit.id);const selected=annotationStore.selectedItems(),item=annotationStore.get(hit.id),resize=Math.abs(p.x-(item.x+item.width))<12&&Math.abs(p.y-(item.y+item.height))<12;annotationDrag={ids:selected.map(value=>value.id),id:hit.id,point:p,origin:{x:item.x,y:item.y,width:item.width,height:item.height},resize,last:p};if(!item.locked)annotationStore.beginTransaction();drawing=true;canvas.setPointerCapture(e.pointerId);}else{annotationStore.clearSelection();}renderAnnotations();return;}
  if(tool==="text"){
   if(activeText&&p.x>=activeText.x-8&&p.x<=activeText.x+activeText.width+8&&p.y>=activeText.y-8&&p.y<=activeText.y+activeText.height+8){
    textDrag={point:p,origin:{x:activeText.x,y:activeText.y}};drawing=true;canvas.setPointerCapture(e.pointerId);return;
@@ -149,7 +149,7 @@ canvas.addEventListener("pointerdown",e=>{
 });
 canvas.addEventListener("pointermove",e=>{
  if(!drawing)return;const p=point(e);
- if(tool==="select"&&annotationDrag){const dx=p.x-annotationDrag.point.x,dy=p.y-annotationDrag.point.y;if(annotationDrag.resize){const item=annotationStore.get(annotationDrag.id);if(item&&!item.locked)annotationStore.update(item.id,{width:Math.max(8,annotationDrag.origin.width+dx),height:Math.max(8,annotationDrag.origin.height+dy)});}else annotationStore.moveMany(annotationDrag.ids,dx,dy);renderAnnotations();return;}
+ if(tool==="select"&&annotationDrag){const dx=p.x-annotationDrag.point.x,dy=p.y-annotationDrag.point.y;if(annotationDrag.resize){const item=annotationStore.get(annotationDrag.id);if(item&&!item.locked)annotationStore.updateTransient(item.id,{width:Math.max(8,annotationDrag.origin.width+dx),height:Math.max(8,annotationDrag.origin.height+dy)});}else{annotationStore.moveManyTransient(annotationDrag.ids,p.x-annotationDrag.last.x,p.y-annotationDrag.last.y);}annotationDrag.last=p;renderAnnotations();return;}
  if(tool==="text"&&textDrag&&activeText&&baseImage){ctx.putImageData(baseImage,0,0);activeText.x=Math.max(0,Math.min(canvas.width-activeText.width,textDrag.origin.x+p.x-textDrag.point.x));activeText.y=Math.max(0,Math.min(canvas.height-activeText.height,textDrag.origin.y+p.y-textDrag.point.y));drawActiveText();return;}
  if(tool==="crop"&&cropDrag){
   const d=cropDrag,dx=p.x-d.point.x,dy=p.y-d.point.y,r=d.original||{x:d.point.x,y:d.point.y,w:0,h:0};
@@ -168,7 +168,7 @@ canvas.addEventListener("pointermove",e=>{
 });
 function finishPointer(e){
  if(!drawing)return;drawing=false;const end=point(e);
- if(tool==="select"&&annotationDrag){annotationDrag=null;snapshot();setStatus("Annotation moved.");return;}
+ if(tool==="select"&&annotationDrag){annotationStore.commitTransaction();annotationDrag=null;renderAnnotations();setStatus("Annotation updated. You can undo this change.");return;}
  if(tool==="text"&&textDrag){snapshot();textDrag=null;setStatus("Text moved. You can undo this change.");return;}
  if(tool==="crop"){cropDrag=null;if(cropRect&&cropRect.w>=3&&cropRect.h>=3){const r=cropRect,x=Math.max(0,Math.round(r.x)),y=Math.max(0,Math.round(r.y)),w=Math.min(canvas.width-x,Math.round(r.w)),h=Math.min(canvas.height-y,Math.round(r.h));const data=ctx.getImageData(x,y,w,h);canvas.width=w;canvas.height=h;ctx.putImageData(data,0,0);snapshot();setStatus("Crop applied. You can undo it at any time.");}else if(baseImage){ctx.putImageData(baseImage,0,0);setStatus("Drag across a larger area to crop.");}cropRect=null;baseImage=null;return;}
  if(["arrow","line","rect","ellipse","underline"].includes(tool)){const r=normalized(start,end);if(r.w>2||r.h>2){annotationStore.add({type:tool,x:r.x,y:r.y,width:Math.max(2,r.w),height:Math.max(2,r.h),color:colorInput.value,strokeWidth:Number(sizeInput.value),opacity:1});renderAnnotations();}else{ctx.putImageData(baseImage,0,0);}}
@@ -176,7 +176,7 @@ function finishPointer(e){
  if(tool==="pen"||tool==="highlight"||["arrow","line","rect","ellipse","underline","dashed","dotted","doubleArrow","triangle","diamond","star","check","cross","speech","cloud","blur","pixelate"].includes(tool))snapshot();
  start=null;last=null;baseImage=null;
 }
-canvas.addEventListener("pointerup",finishPointer);window.addEventListener("resize",()=>{syncOverlaySize();renderAnnotations();});canvas.addEventListener("pointercancel",()=>{if(baseImage)ctx.putImageData(baseImage,0,0);drawing=false;start=null;cropDrag=null;cropRect=null;baseImage=null;});
+canvas.addEventListener("pointerup",finishPointer);window.addEventListener("resize",()=>{syncOverlaySize();renderAnnotations();});canvas.addEventListener("pointercancel",()=>{if(annotationDrag){annotationStore.cancelTransaction();annotationDrag=null;renderAnnotations();}if(baseImage)ctx.putImageData(baseImage,0,0);drawing=false;start=null;cropDrag=null;cropRect=null;baseImage=null;});
 function drawActiveText(){if(!activeText)return;}
 function drawNumberMarker(p){
  const number=markerCount++,radius=Math.max(15,Number(sizeInput.value)*3);

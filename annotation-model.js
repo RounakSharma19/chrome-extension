@@ -8,7 +8,7 @@
  };
  const uid=()=> "ann-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);
  class AnnotationStore{
-  constructor(items=[]){this.items=clone(items);this.selectedId=null;this.selectedIds=[];this.past=[];this.future=[];this.clipboard=[];}
+  constructor(items=[]){this.items=clone(items);this.selectedId=null;this.selectedIds=[];this.past=[];this.future=[];this.clipboard=[];this.transaction=null;}
   checkpoint(){this.past.push(clone(this.items));if(this.past.length>100)this.past.shift();this.future=[];}
   add(item){if(!item||!item.type)throw new TypeError("Annotation type is required");this.checkpoint();const value={id:item.id||uid(),opacity:1,rotation:0,locked:false,...clone(item)};this.items.push(value);this.select(value.id);return clone(value);}
   get(id){const item=this.items.find(value=>value.id===id);return item?clone(item):null;}
@@ -17,6 +17,11 @@
   selectMany(ids=[]){const valid=[...new Set(ids)].filter(id=>this.items.some(item=>item.id===id));this.selectedIds=valid;this.selectedId=valid.length===1?valid[0]:null;return this.selectedItems();}
   selectedItems(){return clone(this.items.filter(item=>this.selectedIds.includes(item.id)));}
   clearSelection(){this.selectedId=null;this.selectedIds=[];}
+  beginTransaction(){if(this.transaction)return false;this.transaction={before:clone(this.items),changed:false};return true;}
+  updateTransient(id,patch){const index=this.items.findIndex(value=>value.id===id);if(index<0||this.items[index].locked)return null;this.items[index]={...this.items[index],...clone(patch),id};if(this.transaction)this.transaction.changed=true;return clone(this.items[index]);}
+  moveManyTransient(ids,dx,dy){const targets=this.items.filter(item=>ids.includes(item.id)&&!item.locked);if(!targets.length)return [];for(const item of targets){item.x=(Number(item.x)||0)+dx;item.y=(Number(item.y)||0)+dy;}if(this.transaction)this.transaction.changed=true;return clone(targets);}
+  commitTransaction(){if(!this.transaction)return false;const transaction=this.transaction;this.transaction=null;if(!transaction.changed)return false;this.past.push(transaction.before);if(this.past.length>100)this.past.shift();this.future=[];return true;}
+  cancelTransaction(){if(!this.transaction)return false;this.items=this.transaction.before;this.transaction=null;this.selectedIds=this.selectedIds.filter(id=>this.items.some(item=>item.id===id));this.selectedId=this.selectedIds.length===1?this.selectedIds[0]:null;return true;}
   update(id,patch){const index=this.items.findIndex(value=>value.id===id);if(index<0||this.items[index].locked)return null;this.checkpoint();this.items[index]={...this.items[index],...clone(patch),id};return clone(this.items[index]);}
   move(id,dx,dy){const item=this.get(id);if(!item||item.locked)return null;return this.update(id,{x:(Number(item.x)||0)+dx,y:(Number(item.y)||0)+dy});}
   moveMany(ids,dx,dy){const targets=this.items.filter(item=>ids.includes(item.id)&&!item.locked);if(!targets.length)return [];this.checkpoint();for(const item of targets){item.x=(Number(item.x)||0)+dx;item.y=(Number(item.y)||0)+dy;}return clone(targets);}
