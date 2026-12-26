@@ -41,6 +41,18 @@ chrome.commands.onCommand.addListener(async (command) => {
 chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === "install") {
     chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") });
+    return;
+  }
+
+  if (details.reason === "update") {
+    const updateNotice = {
+      fromVersion: details.previousVersion || "an earlier version",
+      toVersion: chrome.runtime.getManifest().version,
+      updatedAt: Date.now()
+    };
+    // Keep the notice until the user dismisses it in the popup. This avoids
+    // opening an unsolicited tab while still making the update visible.
+    void chrome.storage.local.set({ zenvoraPendingUpdate: updateNotice }).catch(() => {});
   }
 });
 
