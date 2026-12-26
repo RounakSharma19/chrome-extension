@@ -132,7 +132,7 @@ function applyPixelate(r){
 }
 canvas.addEventListener("pointerdown",e=>{
  if(!canvas.width)return;const p=point(e);
- if(tool==="select"){const hit=annotationStore.hitTest(p.x,p.y);if(hit){annotationStore.select(hit.id);annotationDrag={id:hit.id,point:p,origin:{x:hit.x,y:hit.y}};drawing=true;canvas.setPointerCapture(e.pointerId);}else annotationStore.clearSelection();renderAnnotations();return;}
+ if(tool==="select"){const hit=annotationStore.hitTest(p.x,p.y);if(hit){if(e.shiftKey){const ids=annotationStore.selectedIds.includes(hit.id)?annotationStore.selectedIds.filter(id=>id!==hit.id):[...annotationStore.selectedIds,hit.id];annotationStore.selectMany(ids);}else if(!annotationStore.selectedIds.includes(hit.id))annotationStore.select(hit.id);const selected=annotationStore.selectedItems(),item=annotationStore.get(hit.id),resize=Math.abs(p.x-(item.x+item.width))<12&&Math.abs(p.y-(item.y+item.height))<12;annotationDrag={ids:selected.map(value=>value.id),id:hit.id,point:p,origin:{x:item.x,y:item.y,width:item.width,height:item.height},resize};drawing=true;canvas.setPointerCapture(e.pointerId);}else{annotationStore.clearSelection();}renderAnnotations();return;}
  if(tool==="text"){
   if(activeText&&p.x>=activeText.x-8&&p.x<=activeText.x+activeText.width+8&&p.y>=activeText.y-8&&p.y<=activeText.y+activeText.height+8){
    textDrag={point:p,origin:{x:activeText.x,y:activeText.y}};drawing=true;canvas.setPointerCapture(e.pointerId);return;
@@ -148,7 +148,7 @@ canvas.addEventListener("pointerdown",e=>{
 });
 canvas.addEventListener("pointermove",e=>{
  if(!drawing)return;const p=point(e);
- if(tool==="select"&&annotationDrag){const item=annotationStore.get(annotationDrag.id);if(item&&!item.locked){annotationStore.update(item.id,{x:Math.max(0,Math.min(canvas.width-item.width,annotationDrag.origin.x+p.x-annotationDrag.point.x)),y:Math.max(0,Math.min(canvas.height-item.height,annotationDrag.origin.y+p.y-annotationDrag.point.y))});renderAnnotations();}return;}
+ if(tool==="select"&&annotationDrag){const dx=p.x-annotationDrag.point.x,dy=p.y-annotationDrag.point.y;if(annotationDrag.resize){const item=annotationStore.get(annotationDrag.id);if(item&&!item.locked)annotationStore.update(item.id,{width:Math.max(8,annotationDrag.origin.width+dx),height:Math.max(8,annotationDrag.origin.height+dy)});}else annotationStore.moveMany(annotationDrag.ids,dx,dy);renderAnnotations();return;}
  if(tool==="text"&&textDrag&&activeText&&baseImage){ctx.putImageData(baseImage,0,0);activeText.x=Math.max(0,Math.min(canvas.width-activeText.width,textDrag.origin.x+p.x-textDrag.point.x));activeText.y=Math.max(0,Math.min(canvas.height-activeText.height,textDrag.origin.y+p.y-textDrag.point.y));drawActiveText();return;}
  if(tool==="crop"&&cropDrag){
   const d=cropDrag,dx=p.x-d.point.x,dy=p.y-d.point.y,r=d.original||{x:d.point.x,y:d.point.y,w:0,h:0};
