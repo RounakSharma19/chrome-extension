@@ -204,7 +204,7 @@ The tagged release workflow creates a ZIP artifact; it does not automatically pu
 │       ├── codeql.yml
 │       └── release-package.yml
 ├── docs/
-│   └── V1.2.0-PLAN.md
+│   ├── V1.2.0-PLAN.md\n│   └── V1.3.0-PLAN.md
 ├── icons/
 ├── tests/
 │   ├── background.test.js
@@ -236,7 +236,7 @@ The tagged release workflow creates a ZIP artifact; it does not automatically pu
 | Version | Planned focus |
 | --- | --- |
 | **1.2.0** | Capture workflow improvements, keyboard shortcuts, preferences, local history, and export controls |
-| **1.3.0** | Advanced annotation capabilities |
+| **1.3.0** | Advanced annotation capabilities: editable annotation objects, selection, movement, resizing, duplication, deletion, and precise styling |
 | **1.4.0** | Screenshot collections, tags, and comparison |
 | **1.5.0** | Screen recording |
 | **Later** | Evaluate additional sharing and AI-assisted workflows while preserving the local-first privacy model |

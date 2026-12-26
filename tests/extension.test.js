@@ -7,11 +7,11 @@ const vm = require("node:vm");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
-test("Manifest is valid Chrome Manifest V3 for Zenvora 1.2.0", () => {
+test("Manifest is valid Chrome Manifest V3 for Zenvora 1.3.0", () => {
   const manifest = JSON.parse(read("manifest.json"));
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.name, "Zenvora");
-  assert.equal(manifest.version, "1.2.0");
+  assert.equal(manifest.version, "1.3.0");
   assert.equal(manifest.background.service_worker, "background.js");
   assert.equal(manifest.action.default_popup, "popup.html");
 });
@@ -30,7 +30,7 @@ test("manifest permissions and keyboard commands are declared", () => {
 });
 
 test("all extension JavaScript files parse without syntax errors", () => {
-  const files = ["background.js", "popup.js", "editor.js", "offscreen.js", "welcome.js"];
+  const files = ["background.js", "popup.js", "editor.js", "annotation-model.js", "offscreen.js", "welcome.js"];
   for (const file of files) {
     assert.doesNotThrow(() => new vm.Script(read(file), { filename: file }), file);
   }
@@ -103,7 +103,7 @@ test("all manifest-referenced local files and icon assets exist", () => {
   const files = [
     manifest.background.service_worker,
     manifest.action.default_popup,
-    "offscreen.html", "offscreen.js", "editor.html", "editor.css", "editor.js",
+    "offscreen.html", "offscreen.js", "editor.html", "editor.css", "editor.js", "annotation-model.js",
     "popup.js", "popup-card.html", "welcome.html", "welcome.js", "welcome-sections.html",
     "jspdf.umd.min.js", ...Object.values(manifest.icons)
   ];
@@ -128,4 +128,27 @@ test("editor stylesheet contains theme, layout and responsive rules", () => {
   assert.match(css, /\.workspace/);
   assert.match(css, /\.tools/);
   assert.match(css, /@media/);
+});
+
+test("annotation object model supports CRUD, hit testing, duplication and undo/redo", () => {
+  const sandbox = {};
+  vm.runInNewContext(read("annotation-model.js"), sandbox);
+  const Store = sandbox.ZenvoraAnnotations.AnnotationStore;
+  const store = new Store();
+  const first = store.add({ type: "text", x: 10, y: 20, width: 80, height: 24, text: "Hello" });
+  assert.equal(store.hitTest(20, 25).id, first.id);
+  store.move(first.id, 5, 7);
+  assert.equal(store.get(first.id).x, 15);
+  assert.equal(store.get(first.id).y, 27);
+  store.resize(first.id, 120, 32);
+  assert.equal(store.get(first.id).width, 120);
+  const duplicate = store.duplicate(first.id);
+  assert.notEqual(duplicate.id, first.id);
+  assert.equal(duplicate.x, 27);
+  assert.equal(store.remove(first.id), true);
+  assert.equal(store.get(first.id), null);
+  assert.equal(store.undo(), true);
+  assert.ok(store.get(first.id));
+  assert.equal(store.redo(), true);
+  assert.equal(store.get(first.id), null);
 });
