@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Zenvora",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Capture full webpages, visible areas, and selected regions. Export locally as PDF, PNG, or JPEG.",
   "permissions": [
     "activeTab",
