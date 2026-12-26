@@ -64,7 +64,7 @@ test("editor exposes annotation, history, transform and export handlers", () => 
   for (const feature of [
     "snapshot()", "syncHistory()", "restore(", "setTool(", "applyBlur(",
     "applyPixelate(", "apply-text", "apply-resize", "transformImage(",
-    "EDITOR_READY", "EDITOR_EXPORT", "canvas.toBlob", "navigator.clipboard.write"
+    "EDITOR_READY", "EDITOR_EXPORT", "compositeCanvas().toBlob", "navigator.clipboard.write"
   ]) assert.ok(script.includes(feature), `Missing editor behavior: ${feature}`);
 });
 
