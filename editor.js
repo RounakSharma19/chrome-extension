@@ -36,7 +36,7 @@ document.addEventListener("keydown",e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="d"&&annotationStore.selectedIds.length){e.preventDefault();annotationStore.duplicateMany(annotationStore.selectedIds);renderAnnotations();snapshot();return;}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="c"&&annotationStore.selectedIds.length){annotationStore.copy();return;}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="v"&&annotationStore.clipboard.length){e.preventDefault();annotationStore.paste();renderAnnotations();snapshot();return;}
- if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)&&annotationStore.selectedIds.length){e.preventDefault();const dx=e.key==="ArrowLeft"?-1:e.key==="ArrowRight"?1:0,dy=e.key==="ArrowUp"?-1:e.key==="ArrowDown"?1:0;annotationStore.moveMany(annotationStore.selectedIds,e.shiftKey?10:1,e.shiftKey?10:1);if(dx||dy)annotationStore.moveMany(annotationStore.selectedIds,dx-(e.shiftKey?10:1),dy-(e.shiftKey?10:1));renderAnnotations();snapshot();return;}
+ if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)&&annotationStore.selectedIds.length){e.preventDefault();const step=e.shiftKey?10:1,dx=(e.key==="ArrowLeft"?-1:e.key==="ArrowRight"?1:0)*step,dy=(e.key==="ArrowUp"?-1:e.key==="ArrowDown"?1:0)*step;annotationStore.moveMany(annotationStore.selectedIds,dx,dy);renderAnnotations();snapshot();return;}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&annotationStore.undo()){e.preventDefault();renderAnnotations();snapshot();return;}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"&&annotationStore.redo()){e.preventDefault();renderAnnotations();snapshot();return;}
 if(e.key==="Escape")closeFormatMenu();});
@@ -170,7 +170,7 @@ function finishPointer(e){
  if(tool==="select"&&annotationDrag){annotationDrag=null;snapshot();setStatus("Annotation moved.");return;}
  if(tool==="text"&&textDrag){snapshot();textDrag=null;setStatus("Text moved. You can undo this change.");return;}
  if(tool==="crop"){cropDrag=null;if(cropRect&&cropRect.w>=3&&cropRect.h>=3){const r=cropRect,x=Math.max(0,Math.round(r.x)),y=Math.max(0,Math.round(r.y)),w=Math.min(canvas.width-x,Math.round(r.w)),h=Math.min(canvas.height-y,Math.round(r.h));const data=ctx.getImageData(x,y,w,h);canvas.width=w;canvas.height=h;ctx.putImageData(data,0,0);snapshot();setStatus("Crop applied. You can undo it at any time.");}else if(baseImage){ctx.putImageData(baseImage,0,0);setStatus("Drag across a larger area to crop.");}cropRect=null;baseImage=null;return;}
- if(["arrow","line","rect","ellipse","underline"].includes(tool)){ctx.putImageData(baseImage,0,0);drawShape(start,end);}
+ if(["arrow","line","rect","ellipse","underline"].includes(tool)){const r=normalized(start,end);if(r.w>2||r.h>2){annotationStore.add({type:tool,x:r.x,y:r.y,width:Math.max(2,r.w),height:Math.max(2,r.h),color:colorInput.value,strokeWidth:Number(sizeInput.value),opacity:1});renderAnnotations();}else{ctx.putImageData(baseImage,0,0);}}
  if(tool==="blur"||tool==="pixelate"){ctx.putImageData(baseImage,0,0);const r=normalized(start,end);if(r.w>3&&r.h>3){if(tool==="blur")applyBlur(r);else applyPixelate(r);}}
  if(tool==="pen"||tool==="highlight"||["arrow","line","rect","ellipse","underline","dashed","dotted","doubleArrow","triangle","diamond","star","check","cross","speech","cloud","blur","pixelate"].includes(tool))snapshot();
  start=null;last=null;baseImage=null;
