@@ -30,7 +30,7 @@ test("manifest permissions and keyboard commands are declared", () => {
 });
 
 test("all extension JavaScript files parse without syntax errors", () => {
-  const files = ["background.js", "popup.js", "editor.js", "offscreen.js", "welcome.js"];
+  const files = ["background.js", "popup.js", "editor.js", "annotation-model.js", "offscreen.js", "welcome.js"];
   for (const file of files) {
     assert.doesNotThrow(() => new vm.Script(read(file), { filename: file }), file);
   }
@@ -103,7 +103,7 @@ test("all manifest-referenced local files and icon assets exist", () => {
   const files = [
     manifest.background.service_worker,
     manifest.action.default_popup,
-    "offscreen.html", "offscreen.js", "editor.html", "editor.css", "editor.js",
+    "offscreen.html", "offscreen.js", "editor.html", "editor.css", "editor.js", "annotation-model.js",
     "popup.js", "popup-card.html", "welcome.html", "welcome.js", "welcome-sections.html",
     "jspdf.umd.min.js", ...Object.values(manifest.icons)
   ];
