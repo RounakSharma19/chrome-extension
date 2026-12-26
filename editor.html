@@ -18,7 +18,6 @@
   </header>
   <main>
     <aside class="tools" aria-label="Editing tools">
-      <p class="tool-heading">ANNOTATE</p>
       <div class="tool-grid">
         <button class="tool active" data-tool="pen" title="Freehand pen">✎ <span>Pen</span></button>
         <button class="tool" data-tool="highlight" title="Highlighter">▰ <span>Highlight</span></button>
@@ -48,8 +47,12 @@
         <button class="tool" id="resize" title="Resize image">↔ <span>Resize</span></button>
         <button class="tool" id="flip-horizontal" title="Flip horizontally">⇋ <span>Flip H</span></button>
         <button class="tool" id="flip-vertical" title="Flip vertically">⇅ <span>Flip V</span></button>
+        <button class="tool" id="rotate-180" title="Rotate 180 degrees">⤾ <span>Rotate 180°</span></button>
+        <button class="tool" id="scale-50" title="Scale to 50%">½ <span>Scale 50%</span></button>
+        <button class="tool" id="scale-125" title="Scale to 125%">＋ <span>Scale 125%</span></button>
+        <button class="tool" id="scale-200" title="Scale to 200%">２× <span>Scale 200%</span></button>
       </div>
-      <p class="tool-heading">QUICK LOOKS</p><div class="filter-grid"><button class="filter-chip" data-filter="none">Original</button><button class="filter-chip" data-filter="grayscale(1)">Mono</button><button class="filter-chip" data-filter="sepia(.75) saturate(1.2)">Vintage</button><button class="filter-chip" data-filter="contrast(1.18) saturate(1.18)">Vivid</button><button class="filter-chip" data-filter="brightness(1.08) saturate(1.12)">Bright</button><button class="filter-chip" data-filter="saturate(.65) sepia(.18)">Soft</button></div><div class="tool-options">
+      <p class="tool-heading">QUICK LOOKS</p><div class="filter-grid"><button class="filter-chip active" data-filter="none">Original</button><button class="filter-chip" data-filter="grayscale(1)">Mono</button><button class="filter-chip" data-filter="sepia(.75) saturate(1.2)">Vintage</button><button class="filter-chip" data-filter="contrast(1.18) saturate(1.18)">Vivid</button><button class="filter-chip" data-filter="brightness(1.08) saturate(1.12)">Bright</button><button class="filter-chip" data-filter="saturate(.65) sepia(.18)">Soft</button><button class="filter-chip" data-filter="sepia(.25) saturate(1.35) hue-rotate(-8deg)">Warm</button><button class="filter-chip" data-filter="saturate(.9) hue-rotate(12deg)">Cool</button><button class="filter-chip" data-filter="contrast(.82) brightness(1.08) saturate(.72)">Fade</button><button class="filter-chip" data-filter="contrast(1.35) saturate(1.2)">Dramatic</button><button class="filter-chip" data-filter="sepia(.22) contrast(1.12) saturate(.85)">Film</button><button class="filter-chip" data-filter="invert(1)">Invert</button></div><div class="tool-options">
         <label for="color">Colour</label><input id="color" type="color" value="#7657f6">
         <label for="size">Stroke size <output id="size-value">4 px</output></label><input id="size" type="range" min="1" max="40" value="4">
         <label for="blur-strength">Blur strength <output id="blur-value">14 px</output></label><input id="blur-strength" type="range" min="2" max="40" value="14">
