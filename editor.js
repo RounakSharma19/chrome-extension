@@ -7,6 +7,8 @@ const formatSelect=document.getElementById("format"),colorInput=document.getElem
 const blurInput=document.getElementById("blur-strength");
 let tool="pen",drawing=false,start=null,last=null,baseImage=null,history=[],historyIndex=-1,activeCapture=null;
 let cropRect=null,cropDrag=null,textPoint=null,historyRecordId=null,activeText=null,textDrag=null,markerCount=1,lookBase=null;
+const annotationStore=new ZenvoraAnnotations.AnnotationStore();
+const overlay=document.createElement("canvas"),overlayCtx=overlay.getContext("2d");overlay.className="annotation-overlay";overlay.setAttribute("aria-hidden","true");$("canvas-wrap").appendChild(overlay);let annotationDrag=null;
 const $=id=>document.getElementById(id);
 const themeButton=$("editor-theme");
 function applyEditorTheme(theme){document.body.dataset.theme=theme==="dark"?"dark":"light";themeButton.textContent=theme==="dark"?"☼ Light":"◐ Dark";themeButton.setAttribute("aria-label",theme==="dark"?"Switch to light theme":"Switch to dark theme");}
@@ -18,6 +20,9 @@ $("jpeg-quality").addEventListener("input",()=>{$("jpeg-quality-value").textCont
 $("jpeg-quality").addEventListener("change",()=>chrome.storage.sync.set({jpegQuality:Number($("jpeg-quality").value)},()=>{if(chrome.runtime.lastError)setStatus("JPEG quality preference could not be saved.");}));
 
 function setStatus(message){statusEl.textContent=message;}
+function syncOverlaySize(){if(!canvas.width||!canvas.height)return;overlay.width=canvas.width;overlay.height=canvas.height;const r=canvas.getBoundingClientRect();overlay.style.width=r.width+"px";overlay.style.height=r.height+"px";overlay.style.left=canvas.offsetLeft+"px";overlay.style.top=canvas.offsetTop+"px";}
+function renderAnnotations(){if(!canvas.width)return;if(overlay.width!==canvas.width||overlay.height!==canvas.height)syncOverlaySize();overlayCtx.clearRect(0,0,overlay.width,overlay.height);for(const item of annotationStore.list()){if(item.hidden)continue;const c=overlayCtx,x=Number(item.x)||0,y=Number(item.y)||0,w=Math.max(1,Number(item.width)||1),h=Math.max(1,Number(item.height)||1);c.save();c.globalAlpha=Number.isFinite(item.opacity)?item.opacity:1;c.strokeStyle=item.color||"#7657f6";c.fillStyle=item.color||"#7657f6";c.lineWidth=Math.max(1,Number(item.strokeWidth)||3);c.lineCap="round";if(item.type==="text"){const z=Number(item.size)||28;c.font=(item.style||"normal")+" "+z+"px sans-serif";c.textBaseline="top";(item.text||"").split("\n").forEach((line,i)=>c.fillText(line,x,y+i*z*1.25));}else if(item.type==="number"){const r=Number(item.radius)||18;c.beginPath();c.arc(x+r,y+r,r,0,Math.PI*2);c.fill();c.fillStyle="#fff";c.font="bold "+Math.max(14,r)+"px sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(String(item.number||1),x+r,y+r);}else if(item.type==="rect")c.strokeRect(x,y,w,h);else if(item.type==="ellipse"){c.beginPath();c.ellipse(x+w/2,y+h/2,w/2,h/2,0,0,Math.PI*2);c.stroke();}else if(["line","arrow","underline"].includes(item.type)){c.beginPath();c.moveTo(x,y);c.lineTo(x+w,item.type==="underline"?y+h:y+h);c.stroke();if(item.type==="arrow"){const a=Math.atan2(h,w),n=Math.max(10,c.lineWidth*3);c.beginPath();c.moveTo(x+w,y+h);c.lineTo(x+w-n*Math.cos(a-.5),y+h-n*Math.sin(a-.5));c.moveTo(x+w,y+h);c.lineTo(x+w-n*Math.cos(a+.5),y+h-n*Math.sin(a+.5));c.stroke();}}if(annotationStore.selectedIds.includes(item.id)){c.setLineDash([5,4]);c.strokeStyle="#5b5ce2";c.lineWidth=2;c.strokeRect(x-5,y-5,w+10,h+10);c.setLineDash([]);c.fillStyle="#fff";c.fillRect(x+w+1,y+h+1,9,9);c.strokeStyle="#5b5ce2";c.strokeRect(x+w+1,y+h+1,9,9);}c.restore();}}
+function compositeCanvas(){const out=document.createElement("canvas");out.width=canvas.width;out.height=canvas.height;const c=out.getContext("2d");c.drawImage(canvas,0,0);if(overlay.width) c.drawImage(overlay,0,0);return out;}
 const formatTrigger=$("format-trigger"),formatMenu=$("format-menu"),formatLabel=$("format-label");
 function closeFormatMenu(){formatMenu.hidden=true;formatTrigger.setAttribute("aria-expanded","false");}
 formatTrigger.addEventListener("click",()=>{const open=formatMenu.hidden;formatMenu.hidden=!open;formatTrigger.setAttribute("aria-expanded",String(open));});
@@ -26,7 +31,16 @@ formatMenu.querySelectorAll("[data-format]").forEach(option=>option.addEventList
  formatMenu.querySelectorAll("[role=option]").forEach(item=>item.setAttribute("aria-selected",String(item===option)));closeFormatMenu();
 }));
 document.addEventListener("click",e=>{if(!e.target.closest("#format-select"))closeFormatMenu();});
-document.addEventListener("keydown",e=>{if(e.key==="Escape")closeFormatMenu();});
+document.addEventListener("keydown",e=>{
+ if(e.target&&(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||e.target.isContentEditable))return;
+ if((e.key==="Delete"||e.key==="Backspace")&&annotationStore.selectedIds.length){e.preventDefault();annotationStore.removeMany(annotationStore.selectedIds);renderAnnotations();snapshot();setStatus("Selected annotations deleted.");return;}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="d"&&annotationStore.selectedIds.length){e.preventDefault();annotationStore.duplicateMany(annotationStore.selectedIds);renderAnnotations();snapshot();return;}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="c"&&annotationStore.selectedIds.length){annotationStore.copy();return;}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="v"&&annotationStore.clipboard.length){e.preventDefault();annotationStore.paste();renderAnnotations();snapshot();return;}
+ if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)&&annotationStore.selectedIds.length){e.preventDefault();const step=e.shiftKey?10:1,dx=(e.key==="ArrowLeft"?-1:e.key==="ArrowRight"?1:0)*step,dy=(e.key==="ArrowUp"?-1:e.key==="ArrowDown"?1:0)*step;annotationStore.moveMany(annotationStore.selectedIds,dx,dy);renderAnnotations();snapshot();return;}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&annotationStore.undo()){e.preventDefault();renderAnnotations();snapshot();return;}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"&&annotationStore.redo()){e.preventDefault();renderAnnotations();snapshot();return;}
+if(e.key==="Escape")closeFormatMenu();});
 document.querySelectorAll("[data-filter]").forEach(button=>button.addEventListener("click",()=>{
  if(!canvas.width)return;
  if(button.dataset.filter==="none"){
@@ -49,12 +63,12 @@ function snapshot(resetLook=true){
 function syncHistory(){undoButton.disabled=historyIndex<=0;redoButton.disabled=historyIndex>=history.length-1;}
 function restore(index){
  if(index<0||index>=history.length)return;const image=new Image();
- image.onload=()=>{canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;ctx.drawImage(image,0,0);historyIndex=index;cropRect=null;lookBase=null;document.querySelectorAll("[data-filter]").forEach(item=>item.classList.toggle("active",item.dataset.filter==="none"));syncHistory();};
+ image.onload=()=>{canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;ctx.drawImage(image,0,0);syncOverlaySize();renderAnnotations();historyIndex=index;cropRect=null;lookBase=null;document.querySelectorAll("[data-filter]").forEach(item=>item.classList.toggle("active",item.dataset.filter==="none"));syncHistory();};
  image.src=history[index];
 }
 function setTool(next){
  if(cropRect&&baseImage)ctx.putImageData(baseImage,0,0);baseImage=null;cropDrag=null;
- tool=next;document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===tool));
+ tool=next;if(tool!=="select"){annotationStore.clearSelection();renderAnnotations();}document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===tool));
  cropRect=null;
  setStatus(({blur:"Drag over the area to blur. Adjust blur strength in the left panel.",pixelate:"Drag over an area to pixelate sensitive details.",crop:"Drag to create a crop. Move it or adjust its corner handles, then apply.",text:"Click existing text to move it, or click an empty area to add text.",underline:"Drag to underline an important detail.",number:"Click to add a numbered marker. Select the tool again for the next number."})[tool]||"Selected "+tool+".");
 }
@@ -119,13 +133,14 @@ function applyPixelate(r){
 }
 canvas.addEventListener("pointerdown",e=>{
  if(!canvas.width)return;const p=point(e);
+ if(tool==="select"){const hit=annotationStore.hitTest(p.x,p.y);if(hit){if(e.shiftKey){const ids=annotationStore.selectedIds.includes(hit.id)?annotationStore.selectedIds.filter(id=>id!==hit.id):[...annotationStore.selectedIds,hit.id];annotationStore.selectMany(ids);}else if(!annotationStore.selectedIds.includes(hit.id))annotationStore.select(hit.id);const selected=annotationStore.selectedItems(),item=annotationStore.get(hit.id),resize=Math.abs(p.x-(item.x+item.width))<12&&Math.abs(p.y-(item.y+item.height))<12;annotationDrag={ids:selected.map(value=>value.id),id:hit.id,point:p,origin:{x:item.x,y:item.y,width:item.width,height:item.height},resize};drawing=true;canvas.setPointerCapture(e.pointerId);}else{annotationStore.clearSelection();}renderAnnotations();return;}
  if(tool==="text"){
   if(activeText&&p.x>=activeText.x-8&&p.x<=activeText.x+activeText.width+8&&p.y>=activeText.y-8&&p.y<=activeText.y+activeText.height+8){
    textDrag={point:p,origin:{x:activeText.x,y:activeText.y}};drawing=true;canvas.setPointerCapture(e.pointerId);return;
   }
   textPoint=p;$("annotation-text").value="";$("modal-font-size").value=$("font-size").value;$("modal-text-color").value=colorInput.value;showModal("text-modal");return;
  }
- if(tool==="number"){drawNumberMarker(p);snapshot();setStatus("Numbered marker added.");return;}
+ if(tool==="number"){const r=Math.max(15,Number(sizeInput.value)*3);annotationStore.add({type:"number",x:p.x-r,y:p.y-r,width:r*2,height:r*2,radius:r,number:markerCount++,color:colorInput.value});renderAnnotations();snapshot();setStatus("Numbered marker added. Use Select to move it.");return;}
  if(tool==="crop"){
   baseImage=ctx.getImageData(0,0,canvas.width,canvas.height);cropRect={x:p.x,y:p.y,w:0,h:0};cropDrag={kind:"new",point:p};
   drawing=true;canvas.setPointerCapture(e.pointerId);drawCropOverlay();return;
@@ -134,6 +149,7 @@ canvas.addEventListener("pointerdown",e=>{
 });
 canvas.addEventListener("pointermove",e=>{
  if(!drawing)return;const p=point(e);
+ if(tool==="select"&&annotationDrag){const dx=p.x-annotationDrag.point.x,dy=p.y-annotationDrag.point.y;if(annotationDrag.resize){const item=annotationStore.get(annotationDrag.id);if(item&&!item.locked)annotationStore.update(item.id,{width:Math.max(8,annotationDrag.origin.width+dx),height:Math.max(8,annotationDrag.origin.height+dy)});}else annotationStore.moveMany(annotationDrag.ids,dx,dy);renderAnnotations();return;}
  if(tool==="text"&&textDrag&&activeText&&baseImage){ctx.putImageData(baseImage,0,0);activeText.x=Math.max(0,Math.min(canvas.width-activeText.width,textDrag.origin.x+p.x-textDrag.point.x));activeText.y=Math.max(0,Math.min(canvas.height-activeText.height,textDrag.origin.y+p.y-textDrag.point.y));drawActiveText();return;}
  if(tool==="crop"&&cropDrag){
   const d=cropDrag,dx=p.x-d.point.x,dy=p.y-d.point.y,r=d.original||{x:d.point.x,y:d.point.y,w:0,h:0};
@@ -152,18 +168,16 @@ canvas.addEventListener("pointermove",e=>{
 });
 function finishPointer(e){
  if(!drawing)return;drawing=false;const end=point(e);
+ if(tool==="select"&&annotationDrag){annotationDrag=null;snapshot();setStatus("Annotation moved.");return;}
  if(tool==="text"&&textDrag){snapshot();textDrag=null;setStatus("Text moved. You can undo this change.");return;}
  if(tool==="crop"){cropDrag=null;if(cropRect&&cropRect.w>=3&&cropRect.h>=3){const r=cropRect,x=Math.max(0,Math.round(r.x)),y=Math.max(0,Math.round(r.y)),w=Math.min(canvas.width-x,Math.round(r.w)),h=Math.min(canvas.height-y,Math.round(r.h));const data=ctx.getImageData(x,y,w,h);canvas.width=w;canvas.height=h;ctx.putImageData(data,0,0);snapshot();setStatus("Crop applied. You can undo it at any time.");}else if(baseImage){ctx.putImageData(baseImage,0,0);setStatus("Drag across a larger area to crop.");}cropRect=null;baseImage=null;return;}
- if(["arrow","line","rect","ellipse","underline"].includes(tool)){ctx.putImageData(baseImage,0,0);drawShape(start,end);}
+ if(["arrow","line","rect","ellipse","underline"].includes(tool)){const r=normalized(start,end);if(r.w>2||r.h>2){annotationStore.add({type:tool,x:r.x,y:r.y,width:Math.max(2,r.w),height:Math.max(2,r.h),color:colorInput.value,strokeWidth:Number(sizeInput.value),opacity:1});renderAnnotations();}else{ctx.putImageData(baseImage,0,0);}}
  if(tool==="blur"||tool==="pixelate"){ctx.putImageData(baseImage,0,0);const r=normalized(start,end);if(r.w>3&&r.h>3){if(tool==="blur")applyBlur(r);else applyPixelate(r);}}
  if(tool==="pen"||tool==="highlight"||["arrow","line","rect","ellipse","underline","dashed","dotted","doubleArrow","triangle","diamond","star","check","cross","speech","cloud","blur","pixelate"].includes(tool))snapshot();
  start=null;last=null;baseImage=null;
 }
-canvas.addEventListener("pointerup",finishPointer);canvas.addEventListener("pointercancel",()=>{if(baseImage)ctx.putImageData(baseImage,0,0);drawing=false;start=null;cropDrag=null;cropRect=null;baseImage=null;});
-function drawActiveText(){
- if(!activeText)return;ctx.save();ctx.fillStyle=activeText.color;ctx.font=activeText.style+" "+activeText.size+"px sans-serif";ctx.textBaseline="top";
- activeText.value.split("\n").forEach((line,i)=>ctx.fillText(line,activeText.x,activeText.y+i*(activeText.size*1.25)));ctx.restore();
-}
+canvas.addEventListener("pointerup",finishPointer);window.addEventListener("resize",()=>{syncOverlaySize();renderAnnotations();});canvas.addEventListener("pointercancel",()=>{if(baseImage)ctx.putImageData(baseImage,0,0);drawing=false;start=null;cropDrag=null;cropRect=null;baseImage=null;});
+function drawActiveText(){if(!activeText)return;}
 function drawNumberMarker(p){
  const number=markerCount++,radius=Math.max(15,Number(sizeInput.value)*3);
  ctx.save();ctx.fillStyle=colorInput.value;ctx.beginPath();ctx.arc(p.x,p.y,radius,0,Math.PI*2);ctx.fill();
@@ -176,8 +190,8 @@ $("apply-text").addEventListener("click",()=>{
  baseImage=ctx.getImageData(0,0,canvas.width,canvas.height);
  ctx.save();ctx.font=style+" "+size+"px sans-serif";
  const lines=value.split("\n"),width=Math.max(...lines.map(line=>ctx.measureText(line).width)),height=lines.length*size*1.25;ctx.restore();
- activeText={value,x:textPoint.x,y:textPoint.y,size,style,color:$("modal-text-color").value,width,height};
- drawActiveText();$("font-size").value=size;colorInput.value=$("modal-text-color").value;closeModal("text-modal");snapshot();setStatus("Text added. Select the Text tool and drag the text to reposition it.");
+ activeText=null;
+ annotationStore.add({type:"text",text:value,x:textPoint.x,y:textPoint.y,size,style,color:$("modal-text-color").value,width:Math.max(1,width),height:Math.max(1,height)});renderAnnotations();$("font-size").value=size;colorInput.value=$("modal-text-color").value;closeModal("text-modal");snapshot();setStatus("Text added. Select the Text tool and drag the text to reposition it.");
 });
 $("resize").addEventListener("click",()=>{
  if(!canvas.width)return;$("resize-width").value=canvas.width;$("resize-height").value=canvas.height;showModal("resize-modal");
@@ -217,10 +231,10 @@ $("flip-horizontal").addEventListener("click",()=>transformImage("h"));$("flip-v
 document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();restore(historyIndex+(e.shiftKey?1:-1));}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){e.preventDefault();restore(historyIndex+1);}else if(e.key==="Escape"){["text-modal","resize-modal"].forEach(closeModal);if(cropRect){if(baseImage)ctx.putImageData(baseImage,0,0);cropRect=null;baseImage=null;cropDrag=null;}}});
 async function persistCurrentCapture(){
  if(!canvas.width||!canvas.height)return;
- const image=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Could not save this capture locally.")),"image/png"));
+ const image=await new Promise((resolve,reject)=>compositeCanvas().toBlob(blob=>blob?resolve(blob):reject(new Error("Could not save this capture locally.")),"image/png"));
  const thumb=document.createElement("canvas"),scale=Math.min(1,480/canvas.width,300/canvas.height);
  thumb.width=Math.max(1,Math.round(canvas.width*scale));thumb.height=Math.max(1,Math.round(canvas.height*scale));
- thumb.getContext("2d").drawImage(canvas,0,0,thumb.width,thumb.height);
+ thumb.getContext("2d").drawImage(compositeCanvas(),0,0,thumb.width,thumb.height);
  const thumbnail=await new Promise((resolve,reject)=>thumb.toBlob(blob=>blob?resolve(blob):reject(new Error("Could not create a history thumbnail.")),"image/jpeg",.78));
  historyRecordId=await ZenvoraHistory.save({id:historyRecordId||undefined,title:activeCapture?.title||"Zenvora capture",image,thumbnail,width:canvas.width,height:canvas.height,format:formatSelect.value});
  activeCapture={...(activeCapture||{}),historyId:historyRecordId};
@@ -241,7 +255,7 @@ function loadCapture(payload){
   const width=Math.max(1,Math.round(sourceWidth*scale)),height=Math.max(1,Math.round(sourceHeight*scale));
   canvas.width=width;canvas.height=height;ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
   let y=0;for(const image of items){const frameHeight=Math.round(image.height*scale);ctx.drawImage(image,0,0,image.width,image.height,0,y,width,frameHeight);y+=frameHeight;}
-  history=[];historyIndex=-1;snapshot();setStatus(scale<1?"Capture ready. It was automatically scaled to fit the editor's 30-megapixel limit.":"Capture ready. Annotate, crop, blur, pixelate or transform your screenshot.");if(!payload.historyId){try{await persistCurrentCapture();setStatus(scale<1?"Capture ready, scaled for editing, and saved to local history.":"Capture ready and saved to local history.");}catch(error){setStatus("Capture ready, but local history could not be saved: "+(error.message||"storage unavailable"));}}
+  history=[];historyIndex=-1;annotationStore.clear();syncOverlaySize();renderAnnotations();snapshot();setStatus(scale<1?"Capture ready. It was automatically scaled to fit the editor's 30-megapixel limit.":"Capture ready. Annotate, crop, blur, pixelate or transform your screenshot.");if(!payload.historyId){try{await persistCurrentCapture();setStatus(scale<1?"Capture ready, scaled for editing, and saved to local history.":"Capture ready and saved to local history.");}catch(error){setStatus("Capture ready, but local history could not be saved: "+(error.message||"storage unavailable"));}}
  }).catch(error=>setStatus(error.message||"The screenshot could not be loaded."));
 }
 const historyId=new URLSearchParams(location.search).get("historyId");
@@ -285,7 +299,7 @@ exportButton.addEventListener("click",async()=>{
  const mime=format==="jpeg"?"image/jpeg":"image/png";
  try{
   const [image]=await Promise.all([
-   canvasToDataUrlAsync(canvas,mime,quality),
+   canvasToDataUrlAsync(compositeCanvas(),mime,quality),
    persistCurrentCapture().catch(error=>{setStatus("Export continues, but history could not be updated: "+error.message);})
   ]);
   const title=resolveExportFilename(activeCapture?.title||"Zenvora-capture");
@@ -315,6 +329,6 @@ chrome.runtime.onMessage.addListener(message=>{
 });
 copyButton.addEventListener("click",async()=>{
  if(!canvas.width){setStatus("There is no screenshot to copy.");return;}copyButton.disabled=true;
- try{const blob=await new Promise((resolve,reject)=>canvas.toBlob(v=>v?resolve(v):reject(new Error("Could not prepare image.")),"image/png"));await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]);setStatus("Edited screenshot copied to clipboard.");}
+ try{const blob=await new Promise((resolve,reject)=>compositeCanvas().toBlob(v=>v?resolve(v):reject(new Error("Could not prepare image.")),"image/png"));await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]);setStatus("Edited screenshot copied to clipboard.");}
  catch(error){setStatus(error instanceof Error?error.message:"Clipboard access is unavailable.");}finally{copyButton.disabled=false;}
 });

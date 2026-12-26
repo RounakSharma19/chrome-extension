@@ -64,7 +64,7 @@ test("editor exposes annotation, history, transform and export handlers", () => 
   for (const feature of [
     "snapshot()", "syncHistory()", "restore(", "setTool(", "applyBlur(",
     "applyPixelate(", "apply-text", "apply-resize", "transformImage(",
-    "EDITOR_READY", "EDITOR_EXPORT", "canvas.toBlob", "navigator.clipboard.write"
+    "EDITOR_READY", "EDITOR_EXPORT", "compositeCanvas().toBlob", "navigator.clipboard.write"
   ]) assert.ok(script.includes(feature), `Missing editor behavior: ${feature}`);
 });
 
@@ -178,4 +178,19 @@ test("annotation model supports multi-select, locking, groups, ordering and clip
   assert.equal(store.removeMany([first.id, second.id]), 2);
   assert.equal(store.undo(), true);
   assert.equal(store.list().length, 4);
+});
+
+test("editor wires model-backed annotation selection and export compositing", () => {
+  const html = read("editor.html");
+  const script = read("editor.js");
+  const css = read("editor.css");
+  assert.match(html, /data-tool="select"/);
+  assert.match(script, /new ZenvoraAnnotations\.AnnotationStore\(\)/);
+  assert.match(script, /function renderAnnotations\(/);
+  assert.match(script, /function compositeCanvas\(/);
+  assert.match(script, /tool==="select"/);
+  assert.match(script, /annotationStore\.removeMany/);
+  assert.match(script, /annotationStore\.duplicateMany/);
+  assert.match(script, /compositeCanvas\(\),mime,quality/);
+  assert.match(css, /\.annotation-overlay/);
 });
