@@ -97,14 +97,14 @@ test("history deletion and clear-all use an in-page confirmation dialog", () => 
   assert.ok(css.includes(".confirm-backdrop"));
 });
 
-test("annotation toolbar exposes ten additional implemented drawing tools", () => {
+test("annotation toolbar hides the ten removed extra drawing tools", () => {
   const html = read("editor.html");
-  const script = read("editor.js");
   for (const tool of ["dashed","dotted","doubleArrow","triangle","diamond","star","check","cross","speech","cloud"]) {
-    assert.ok(html.includes('data-tool="' + tool + '"'), "Missing toolbar tool: " + tool);
-    assert.ok(script.includes('tool==="' + tool + '"'), "Missing drawing implementation: " + tool);
+    assert.ok(!html.includes('data-tool="' + tool + '"'), "Unexpected toolbar tool: " + tool);
   }
-  assert.ok(script.includes('["arrow","line","rect","ellipse","underline","dashed","dotted","doubleArrow","triangle","diamond","star","check","cross","speech","cloud"]'));
+  for (const tool of ["pen","highlight","arrow","line","rect","ellipse","underline","number"]) {
+    assert.ok(html.includes('data-tool="' + tool + '"'), "Existing annotation tool was removed: " + tool);
+  }
 });
 
 test("quick looks include expanded presets and restore the unfiltered base image", () => {
