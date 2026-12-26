@@ -93,7 +93,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return false;
     }
 
-    chrome.tabs.captureVisibleTab(sender.tab.windowId, { format: "png" }, (image) => {
+    const captureOptions = message.format === "jpeg" ? { format: "jpeg", quality: 88 } : { format: "png" };
+    chrome.tabs.captureVisibleTab(sender.tab.windowId, captureOptions, (image) => {
       if (chrome.runtime.lastError) {
         sendResponse(null);
         return;
@@ -272,6 +273,10 @@ function capturePage() {
   const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
   function detectScroller() {
+    const rootScroller = document.scrollingElement || document.documentElement;
+    const rootCanScroll = rootScroller.scrollHeight > window.innerHeight + 150;
+    if (rootCanScroll) return rootScroller;
+
     const candidates = [];
     const viewportHeight = window.innerHeight;
 
@@ -310,8 +315,8 @@ function capturePage() {
       while (iterations < maxIterations) {
         if (await chrome.runtime.sendMessage({ type: "IS_CANCELLED" })) return;
 
-        await wait(250);
-        const image = await chrome.runtime.sendMessage({ type: "CAPTURE_VIEWPORT" });
+        await wait(350);
+        const image = await chrome.runtime.sendMessage({ type: "CAPTURE_VIEWPORT", format: "jpeg" });
         if (!image) throw new Error("Chrome could not capture this page viewport.");
         images.push(image);
 
