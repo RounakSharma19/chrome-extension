@@ -194,3 +194,29 @@ test("editor wires model-backed annotation selection and export compositing", ()
   assert.match(script, /compositeCanvas\(\),mime,quality/);
   assert.match(css, /\.annotation-overlay/);
 });
+
+
+test("annotation drag transactions create one undo step and support cancellation", () => {
+  const sandbox = {};
+  vm.runInNewContext(read("annotation-model.js"), sandbox);
+  const store = new sandbox.ZenvoraAnnotations.AnnotationStore();
+  const first = store.add({ type: "rect", x: 10, y: 10, width: 30, height: 20 });
+  store.beginTransaction();
+  store.moveManyTransient([first.id], 3, 4);
+  store.moveManyTransient([first.id], 5, 6);
+  store.updateTransient(first.id, { width: 60 });
+  assert.equal(store.get(first.id).x, 18);
+  assert.equal(store.get(first.id).y, 20);
+  assert.equal(store.get(first.id).width, 60);
+  assert.equal(store.commitTransaction(), true);
+  assert.equal(store.undo(), true);
+  assert.equal(store.get(first.id).x, 10);
+  assert.equal(store.get(first.id).width, 30);
+  assert.equal(store.redo(), true);
+  assert.equal(store.get(first.id).x, 18);
+  store.beginTransaction();
+  store.moveManyTransient([first.id], 100, 100);
+  assert.equal(store.cancelTransaction(), true);
+  assert.equal(store.get(first.id).x, 18);
+  assert.equal(store.get(first.id).y, 20);
+});
