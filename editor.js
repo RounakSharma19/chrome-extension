@@ -31,7 +31,15 @@ formatMenu.querySelectorAll("[data-format]").forEach(option=>option.addEventList
  formatMenu.querySelectorAll("[role=option]").forEach(item=>item.setAttribute("aria-selected",String(item===option)));closeFormatMenu();
 }));
 document.addEventListener("click",e=>{if(!e.target.closest("#format-select"))closeFormatMenu();});
-document.addEventListener("keydown",e=>{if(e.key==="Escape")closeFormatMenu();});
+document.addEventListener("keydown",e=>{
+ if((e.key==="Delete"||e.key==="Backspace")&&annotationStore.selectedIds.length){e.preventDefault();annotationStore.removeMany(annotationStore.selectedIds);renderAnnotations();snapshot();setStatus("Selected annotations deleted.");return;}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="d"&&annotationStore.selectedIds.length){e.preventDefault();annotationStore.duplicateMany(annotationStore.selectedIds);renderAnnotations();snapshot();return;}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="c"&&annotationStore.selectedIds.length){annotationStore.copy();return;}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="v"&&annotationStore.clipboard.length){e.preventDefault();annotationStore.paste();renderAnnotations();snapshot();return;}
+ if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)&&annotationStore.selectedIds.length){e.preventDefault();const dx=e.key==="ArrowLeft"?-1:e.key==="ArrowRight"?1:0,dy=e.key==="ArrowUp"?-1:e.key==="ArrowDown"?1:0;annotationStore.moveMany(annotationStore.selectedIds,e.shiftKey?10:1,e.shiftKey?10:1);if(dx||dy)annotationStore.moveMany(annotationStore.selectedIds,dx-(e.shiftKey?10:1),dy-(e.shiftKey?10:1));renderAnnotations();snapshot();return;}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&annotationStore.undo()){e.preventDefault();renderAnnotations();snapshot();return;}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"&&annotationStore.redo()){e.preventDefault();renderAnnotations();snapshot();return;}
+if(e.key==="Escape")closeFormatMenu();});
 document.querySelectorAll("[data-filter]").forEach(button=>button.addEventListener("click",()=>{
  if(!canvas.width)return;
  if(button.dataset.filter==="none"){
@@ -181,7 +189,7 @@ $("apply-text").addEventListener("click",()=>{
  baseImage=ctx.getImageData(0,0,canvas.width,canvas.height);
  ctx.save();ctx.font=style+" "+size+"px sans-serif";
  const lines=value.split("\n"),width=Math.max(...lines.map(line=>ctx.measureText(line).width)),height=lines.length*size*1.25;ctx.restore();
- activeText={value,x:textPoint.x,y:textPoint.y,size,style,color:$("modal-text-color").value,width,height};
+ activeText=null;
  annotationStore.add({type:"text",text:value,x:textPoint.x,y:textPoint.y,size,style,color:$("modal-text-color").value,width:Math.max(1,width),height:Math.max(1,height)});renderAnnotations();$("font-size").value=size;colorInput.value=$("modal-text-color").value;closeModal("text-modal");snapshot();setStatus("Text added. Select the Text tool and drag the text to reposition it.");
 });
 $("resize").addEventListener("click",()=>{
