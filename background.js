@@ -93,13 +93,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return false;
     }
 
+    const captureWindow = sender.tab.windowId;
     const captureOptions = message.format === "jpeg" ? { format: "jpeg", quality: 88 } : { format: "png" };
-    chrome.tabs.captureVisibleTab(sender.tab.windowId, captureOptions, (image) => {
-      if (chrome.runtime.lastError) {
+    chrome.tabs.captureVisibleTab(captureWindow, captureOptions, (image) => {
+      if (!chrome.runtime.lastError && image) {
+        sendResponse(image);
+        return;
+      }
+      if (message.format !== "jpeg") {
         sendResponse(null);
         return;
       }
-      sendResponse(image || null);
+      // Some browser/page combinations reject JPEG capture; retry losslessly.
+      chrome.tabs.captureVisibleTab(captureWindow, { format: "png" }, (fallbackImage) => {
+        sendResponse(chrome.runtime.lastError ? null : fallbackImage || null);
+      });
     });
     return true;
   }
