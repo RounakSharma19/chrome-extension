@@ -106,3 +106,34 @@ test("annotation toolbar exposes ten additional implemented drawing tools", () =
   }
   assert.ok(script.includes('["arrow","line","rect","ellipse","underline","dashed","dotted","doubleArrow","triangle","diamond","star","check","cross","speech","cloud"]'));
 });
+
+test("quick looks include expanded presets and restore the unfiltered base image", () => {
+  const html = read("editor.html");
+  const script = read("editor.js");
+  for (const label of ["Original","Mono","Vintage","Vivid","Bright","Soft","Warm","Cool","Fade","Dramatic","Film","Invert"]) {
+    assert.ok(html.includes(">" + label + "</button>"), "Missing quick look: " + label);
+  }
+  assert.ok(script.includes("let cropRect=null"));
+  assert.ok(script.includes("lookBase"));
+  assert.ok(script.includes('if(button.dataset.filter==="none")'));
+  assert.ok(script.includes("snapshot(false)"));
+});
+
+test("transform controls expose rotation and scaling actions", () => {
+  const html = read("editor.html");
+  const script = read("editor.js");
+  for (const id of ["rotate-180","scale-50","scale-125","scale-200"]) assert.ok(html.includes('id="' + id + '"'));
+  for (const kind of ["rotate180","scale50","scale125","scale200"]) assert.ok(script.includes('kind==="' + kind + '"'));
+  assert.ok(script.includes("30000000"));
+});
+
+test("welcome page includes refreshed product sections and responsive design", () => {
+  const html = read("welcome.html");
+  const sections = read("welcome-sections.html");
+  assert.ok(sections.includes("Your screen."));
+  assert.ok(sections.includes("trust-strip"));
+  assert.ok(sections.includes("Flexible annotations"));
+  assert.ok(sections.includes("Questions, answered."));
+  assert.ok(html.includes(".trust-strip"));
+  assert.ok(html.includes("@media(max-width:600px)"));
+});

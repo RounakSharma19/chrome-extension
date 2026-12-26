@@ -6,7 +6,7 @@ const exportButton=document.getElementById("export"),copyButton=document.getElem
 const formatSelect=document.getElementById("format"),colorInput=document.getElementById("color"),sizeInput=document.getElementById("size");
 const blurInput=document.getElementById("blur-strength");
 let tool="pen",drawing=false,start=null,last=null,baseImage=null,history=[],historyIndex=-1,activeCapture=null;
-let cropRect=null,cropDrag=null,textPoint=null,historyRecordId=null,activeText=null,textDrag=null,markerCount=1;
+let cropRect=null,cropDrag=null,textPoint=null,historyRecordId=null,activeText=null,textDrag=null,markerCount=1,lookBase=null;
 const $=id=>document.getElementById(id);
 const themeButton=$("editor-theme");
 function applyEditorTheme(theme){document.body.dataset.theme=theme==="dark"?"dark":"light";themeButton.textContent=theme==="dark"?"☼ Light":"◐ Dark";themeButton.setAttribute("aria-label",theme==="dark"?"Switch to light theme":"Switch to dark theme");}
@@ -28,20 +28,28 @@ formatMenu.querySelectorAll("[data-format]").forEach(option=>option.addEventList
 document.addEventListener("click",e=>{if(!e.target.closest("#format-select"))closeFormatMenu();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeFormatMenu();});
 document.querySelectorAll("[data-filter]").forEach(button=>button.addEventListener("click",()=>{
- if(!canvas.width)return;const filter=button.dataset.filter;const source=document.createElement("canvas");source.width=canvas.width;source.height=canvas.height;source.getContext("2d").drawImage(canvas,0,0);
- ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();ctx.filter=filter==="none"?"none":filter;ctx.drawImage(source,0,0);ctx.restore();
- document.querySelectorAll("[data-filter]").forEach(item=>item.classList.toggle("active",item===button));snapshot();setStatus(filter==="none"?"Original look restored.":"Applied "+button.textContent+" look.");
+ if(!canvas.width)return;
+ if(button.dataset.filter==="none"){
+  if(lookBase){ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(lookBase,0,0);lookBase=null;}
+  document.querySelectorAll("[data-filter]").forEach(item=>item.classList.toggle("active",item===button));
+  snapshot(false);setStatus("Original look restored.");return;
+ }
+ if(!lookBase){lookBase=document.createElement("canvas");lookBase.width=canvas.width;lookBase.height=canvas.height;lookBase.getContext("2d").drawImage(canvas,0,0);}
+ ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();ctx.filter=button.dataset.filter;ctx.drawImage(lookBase,0,0);ctx.restore();
+ document.querySelectorAll("[data-filter]").forEach(item=>item.classList.toggle("active",item===button));
+ snapshot(false);setStatus("Applied "+button.textContent+" look.");
 }));
 
-function snapshot(){
+function snapshot(resetLook=true){
  if(!canvas.width||!canvas.height)return;
+ if(resetLook)lookBase=null;
  history=history.slice(0,historyIndex+1);history.push(canvas.toDataURL("image/png"));
  if(history.length>15)history.shift();historyIndex=history.length-1;syncHistory();
 }
 function syncHistory(){undoButton.disabled=historyIndex<=0;redoButton.disabled=historyIndex>=history.length-1;}
 function restore(index){
  if(index<0||index>=history.length)return;const image=new Image();
- image.onload=()=>{canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;ctx.drawImage(image,0,0);historyIndex=index;cropRect=null;syncHistory();};
+ image.onload=()=>{canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;ctx.drawImage(image,0,0);historyIndex=index;cropRect=null;lookBase=null;document.querySelectorAll("[data-filter]").forEach(item=>item.classList.toggle("active",item.dataset.filter==="none"));syncHistory();};
  image.src=history[index];
 }
 function setTool(next){
@@ -183,12 +191,28 @@ $("apply-resize").addEventListener("click",()=>{
  canvas.width=w;canvas.height=h;ctx.drawImage(old,0,0,w,h);closeModal("resize-modal");snapshot();setStatus("Screenshot resized to "+w+" × "+h+" pixels.");
 });
 function transformImage(kind){
- if(!canvas.width)return;const old=document.createElement("canvas");old.width=canvas.width;old.height=canvas.height;old.getContext("2d").drawImage(canvas,0,0);
- if(kind==="rotate"){canvas.width=old.height;canvas.height=old.width;ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(-Math.PI/2);ctx.drawImage(old,-old.width/2,-old.height/2);}
- else{ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();ctx.translate(kind==="h"?canvas.width:0,kind==="v"?canvas.height:0);ctx.scale(kind==="h"?-1:1,kind==="v"?-1:1);ctx.drawImage(old,0,0);ctx.restore();}
- snapshot();setStatus(kind==="rotate"?"Rotated screenshot 90 degrees.":"Flipped screenshot.");
+ if(!canvas.width)return;
+ const old=document.createElement("canvas");old.width=canvas.width;old.height=canvas.height;old.getContext("2d").drawImage(canvas,0,0);
+ if(kind==="rotate"||kind==="rotateRight"||kind==="rotate180"){
+  const quarter=kind!=="rotate180";canvas.width=quarter?old.height:old.width;canvas.height=quarter?old.width:old.height;
+  ctx.save();ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(kind==="rotate"?-Math.PI/2:kind==="rotateRight"?Math.PI/2:Math.PI);ctx.drawImage(old,-old.width/2,-old.height/2);ctx.restore();
+ }else if(kind==="scale50"||kind==="scale125"||kind==="scale200"){
+  const factor=kind==="scale50"?.5:kind==="scale125"?1.25:2,w=Math.round(old.width*factor),h=Math.round(old.height*factor);
+  if(w*h>30000000){setStatus("That scale would exceed the 30-megapixel editing limit.");return;}
+  canvas.width=w;canvas.height=h;ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";ctx.drawImage(old,0,0,w,h);
+ }else{
+  ctx.clearRect(0,0,canvas.width,canvas.height);ctx.save();ctx.translate(kind==="h"?canvas.width:0,kind==="v"?canvas.height:0);ctx.scale(kind==="h"?-1:1,kind==="v"?-1:1);ctx.drawImage(old,0,0);ctx.restore();
+ }
+ snapshot();
+ const labels={rotate:"Rotated 90° counter-clockwise.",rotateRight:"Rotated 90° clockwise.",rotate180:"Rotated 180°.",h:"Flipped horizontally.",v:"Flipped vertically.",scale50:"Scaled to 50%.",scale125:"Scaled to 125%.",scale200:"Scaled to 200%."};
+ setStatus(labels[kind]);
 }
-$("rotate-left").addEventListener("click",()=>transformImage("rotate"));$("rotate-right").addEventListener("click",()=>{if(!canvas.width)return;const old=document.createElement("canvas");old.width=canvas.width;old.height=canvas.height;old.getContext("2d").drawImage(canvas,0,0);canvas.width=old.height;canvas.height=old.width;ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(Math.PI/2);ctx.drawImage(old,-old.width/2,-old.height/2);snapshot();setStatus("Rotated screenshot 90 degrees.");});
+$("rotate-left").addEventListener("click",()=>transformImage("rotate"));
+$("rotate-right").addEventListener("click",()=>transformImage("rotateRight"));
+$("rotate-180").addEventListener("click",()=>transformImage("rotate180"));
+$("scale-50").addEventListener("click",()=>transformImage("scale50"));
+$("scale-125").addEventListener("click",()=>transformImage("scale125"));
+$("scale-200").addEventListener("click",()=>transformImage("scale200"));
 $("flip-horizontal").addEventListener("click",()=>transformImage("h"));$("flip-vertical").addEventListener("click",()=>transformImage("v"));
 document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();restore(historyIndex+(e.shiftKey?1:-1));}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){e.preventDefault();restore(historyIndex+1);}else if(e.key==="Escape"){["text-modal","resize-modal"].forEach(closeModal);if(cropRect){if(baseImage)ctx.putImageData(baseImage,0,0);cropRect=null;baseImage=null;cropDrag=null;}}});
 async function persistCurrentCapture(){
