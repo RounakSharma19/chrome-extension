@@ -236,10 +236,12 @@ function loadCapture(payload){
   const rect=item.rect,scale=rect.dpr||1,crop=document.createElement("canvas");crop.width=Math.round(rect.width*scale);crop.height=Math.round(rect.height*scale);
   crop.getContext("2d").drawImage(image,Math.round(rect.x*scale),Math.round(rect.y*scale),crop.width,crop.height,0,0,crop.width,crop.height);return crop;
  })).then(async items=>{
-  const width=Math.max(...items.map(i=>i.width)),height=items.reduce((sum,i)=>sum+i.height,0);
-  if(width*height>30000000)throw new Error("This capture is too large to edit safely. Try capturing a smaller region or the visible area.");
-  canvas.width=width;canvas.height=height;let y=0;for(const image of items){ctx.drawImage(image,0,y);y+=image.height;}
-  history=[];historyIndex=-1;snapshot();setStatus("Capture ready. Annotate, crop, blur, pixelate or transform your screenshot.");if(!payload.historyId){try{await persistCurrentCapture();setStatus("Capture ready and saved to local history.");}catch(error){setStatus("Capture ready, but local history could not be saved: "+(error.message||"storage unavailable"));}}
+  const sourceWidth=Math.max(...items.map(i=>i.width)),sourceHeight=items.reduce((sum,i)=>sum+i.height,0);
+  const maxPixels=30000000,scale=Math.min(1,Math.sqrt(maxPixels/(sourceWidth*sourceHeight)));
+  const width=Math.max(1,Math.round(sourceWidth*scale)),height=Math.max(1,Math.round(sourceHeight*scale));
+  canvas.width=width;canvas.height=height;ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+  let y=0;for(const image of items){const frameHeight=Math.round(image.height*scale);ctx.drawImage(image,0,0,image.width,image.height,0,y,width,frameHeight);y+=frameHeight;}
+  history=[];historyIndex=-1;snapshot();setStatus(scale<1?"Capture ready. It was automatically scaled to fit the editor's 30-megapixel limit.":"Capture ready. Annotate, crop, blur, pixelate or transform your screenshot.");if(!payload.historyId){try{await persistCurrentCapture();setStatus(scale<1?"Capture ready, scaled for editing, and saved to local history.":"Capture ready and saved to local history.");}catch(error){setStatus("Capture ready, but local history could not be saved: "+(error.message||"storage unavailable"));}}
  }).catch(error=>setStatus(error.message||"The screenshot could not be loaded."));
 }
 const historyId=new URLSearchParams(location.search).get("historyId");
