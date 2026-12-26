@@ -2,6 +2,42 @@ const cardRoot = document.getElementById("card-root");
 const themeToggle = document.getElementById("themeToggle");
 const themeIcon = document.getElementById("themeIcon");
 const root = document.body;
+showPendingUpdateNotice();
+
+function showPendingUpdateNotice() {
+  const notice = document.getElementById("update-notice");
+  if (!notice || !chrome.storage?.local) return;
+
+  chrome.storage.local.get("zenvoraPendingUpdate", (result) => {
+    if (chrome.runtime.lastError) return;
+    const update = result.zenvoraPendingUpdate;
+    if (!update || typeof update.toVersion !== "string") return;
+
+    const copy = document.createElement("div");
+    copy.className = "update-notice-copy";
+    const title = document.createElement("div");
+    title.className = "update-notice-title";
+    title.textContent = "Zenvora has been updated";
+    const message = document.createElement("div");
+    message.className = "update-notice-message";
+    message.textContent = `Version ${update.fromVersion || "previous"} → ${update.toVersion}`;
+    copy.append(title, message);
+
+    const dismiss = document.createElement("button");
+    dismiss.className = "update-notice-dismiss";
+    dismiss.type = "button";
+    dismiss.textContent = "Dismiss";
+    dismiss.setAttribute("aria-label", "Dismiss update announcement");
+    dismiss.addEventListener("click", () => {
+      chrome.storage.local.remove("zenvoraPendingUpdate", () => {
+        if (!chrome.runtime.lastError) notice.hidden = true;
+      });
+    });
+
+    notice.replaceChildren(copy, dismiss);
+    notice.hidden = false;
+  });
+}
 document.getElementById("open-history").addEventListener("click", () => chrome.tabs.create({ url: chrome.runtime.getURL("history.html") }));
 
 function applyTheme(theme) {

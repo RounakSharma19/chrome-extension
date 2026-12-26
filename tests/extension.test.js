@@ -194,3 +194,19 @@ test("editor wires model-backed annotation selection and export compositing", ()
   assert.match(script, /compositeCanvas\(\),mime,quality/);
   assert.match(css, /\.annotation-overlay/);
 });
+
+
+test("extension update lifecycle stores a dismissible version announcement without opening a tab", () => {
+  const background = read("background.js");
+  const popup = read("popup.js");
+  const html = read("popup.html");
+  assert.match(background, /details\.reason === "update"/);
+  assert.match(background, /details\.previousVersion/);
+  assert.match(background, /zenvoraPendingUpdate/);
+  assert.match(background, /chrome\.runtime\.getManifest\(\)\.version/);
+  assert.match(popup, /showPendingUpdateNotice/);
+  assert.match(popup, /chrome\.storage\.local\.get\("zenvoraPendingUpdate"/);
+  assert.match(popup, /chrome\.storage\.local\.remove\("zenvoraPendingUpdate"/);
+  assert.match(popup, /Dismiss update announcement/);
+  assert.match(html, /id="update-notice"/);
+});

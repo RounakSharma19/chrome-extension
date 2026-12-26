@@ -7,7 +7,8 @@
   <style>
 :root{color-scheme:light;--bg:#edf1ff;--surface:#fbfcff;--surface2:#eef0ff;--text:#171b35;--muted:#68708e;--line:#dce1f4;--accent:#7657f6;--accent2:#10b9c9;--pink:#ec6eb6;--good:#159b84;--bad:#cf4f75;--glow:0 18px 55px #4e5ac526}
 [data-theme=dark]{color-scheme:dark;--bg:#090d1c;--surface:#11182b;--surface2:#18213a;--text:#f2f5ff;--muted:#a1accb;--line:#293654;--accent:#9a82ff;--accent2:#3ed5e1;--pink:#ff80c8;--good:#53d9b8;--bad:#ff789b;--glow:0 18px 55px #0008}
-*{box-sizing:border-box}body{width:410px;margin:0;padding:12px;background:radial-gradient(ellipse at 10% 0%,#a7a5ff55,transparent 42%),radial-gradient(ellipse at 100% 80%,#65dce333,transparent 40%),var(--bg);color:var(--text);font:13px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}.update-notice{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0 0 14px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:14px;background:color-mix(in srgb,var(--accent) 9%,var(--surface));color:var(--text)}.update-notice[hidden]{display:none}.update-notice-copy{min-width:0}.update-notice-title{font-weight:800;font-size:12px}.update-notice-message{margin-top:3px;color:var(--muted);font-size:11px}.update-notice-dismiss{flex:none;border:0;border-radius:9px;padding:6px 9px;background:var(--surface2);color:var(--text);font-size:10px;font-weight:800}.update-notice-dismiss:hover{color:var(--accent)}
+body{width:410px;margin:0;padding:12px;background:radial-gradient(ellipse at 10% 0%,#a7a5ff55,transparent 42%),radial-gradient(ellipse at 100% 80%,#65dce333,transparent 40%),var(--bg);color:var(--text);font:13px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 button,select,input{font:inherit}button{cursor:pointer}.shell{overflow:hidden;border:1px solid var(--line);border-radius:24px;background:color-mix(in srgb,var(--surface) 92%,transparent);box-shadow:var(--glow);backdrop-filter:blur(20px)}
 .topbar{display:flex;align-items:center;justify-content:space-between;padding:17px 19px;border-bottom:1px solid var(--line);background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 10%,var(--surface)),color-mix(in srgb,var(--accent2) 9%,var(--surface)))}
 .brand{display:flex;align-items:center;gap:11px}.brand-mark{display:grid;place-items:center;width:40px;height:40px;border-radius:14px;background:linear-gradient(140deg,var(--accent),var(--pink) 58%,var(--accent2));color:#fff;box-shadow:0 6px 20px color-mix(in srgb,var(--accent) 38%,transparent)}.brand-mark svg{width:20px;height:20px}.brand-name{font-size:15px;font-weight:850;letter-spacing:-.4px}.brand-sub{margin-top:1px;color:var(--muted);font-size:10px}
@@ -30,6 +31,7 @@ button,select,input{font:inherit}button{cursor:pointer}.shell{overflow:hidden;bo
       <button class="icon-button" id="themeToggle" type="button" aria-label="Switch to dark theme" title="Toggle appearance"><svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></svg></button>
     </header>
     <section class="content">
+      <div id="update-notice" class="update-notice" role="status" aria-live="polite" hidden></div>
       <div class="intro"><h1>Capture this page</h1><p>Choose an area and export it in your preferred format.</p></div>
       <div id="card-root"></div>
     </section>
