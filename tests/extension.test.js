@@ -152,3 +152,30 @@ test("annotation object model supports CRUD, hit testing, duplication and undo/r
   assert.equal(store.redo(), true);
   assert.equal(store.get(first.id), null);
 });
+
+test("annotation model supports multi-select, locking, groups, ordering and clipboard", () => {
+  const sandbox = {};
+  vm.runInNewContext(read("annotation-model.js"), sandbox);
+  const store = new sandbox.ZenvoraAnnotations.AnnotationStore();
+  const first = store.add({ type: "rect", x: 10, y: 10, width: 30, height: 20 });
+  const second = store.add({ type: "ellipse", x: 60, y: 20, width: 20, height: 20 });
+  store.selectMany([first.id, second.id]);
+  assert.equal(store.selectedItems().length, 2);
+  assert.equal(store.moveMany([first.id, second.id], 5, 7).length, 2);
+  assert.equal(store.get(first.id).x, 15);
+  assert.equal(store.setLocked([first.id], true), 1);
+  assert.equal(store.move(first.id, 100, 100), null);
+  assert.equal(store.remove(first.id), false);
+  assert.equal(store.setLocked([first.id], false), 1);
+  const groupId = store.group([first.id, second.id]);
+  assert.ok(groupId);
+  assert.equal(store.ungroup(groupId), 2);
+  assert.equal(store.copy([first.id, second.id]), 2);
+  const pasted = store.paste();
+  assert.equal(pasted.length, 2);
+  assert.notEqual(pasted[0].id, first.id);
+  assert.equal(store.reorder(first.id, "front"), true);
+  assert.equal(store.removeMany([first.id, second.id]), 2);
+  assert.equal(store.undo(), true);
+  assert.equal(store.list().length, 4);
+});
