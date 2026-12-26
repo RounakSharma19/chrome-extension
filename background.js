@@ -88,7 +88,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === "CAPTURE_VIEWPORT") {
-    if (!sender.tab?.windowId) {
+    if (sender.tab?.windowId === undefined) {
       sendResponse(null);
       return false;
     }
@@ -113,7 +113,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === "SELECTION_DONE") {
-    if (!sender.tab?.windowId) {
+    if (sender.tab?.windowId === undefined) {
       sendResponse({ ok: false, error: "The active browser tab is unavailable." });
       return false;
     }
