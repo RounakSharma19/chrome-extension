@@ -88,23 +88,32 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === "CAPTURE_VIEWPORT") {
-    if (!sender.tab?.windowId) {
+    if (sender.tab?.windowId === undefined) {
       sendResponse(null);
       return false;
     }
 
-    chrome.tabs.captureVisibleTab(sender.tab.windowId, { format: "png" }, (image) => {
-      if (chrome.runtime.lastError) {
+    const captureWindow = sender.tab.windowId;
+    const captureOptions = message.format === "jpeg" ? { format: "jpeg", quality: 88 } : { format: "png" };
+    chrome.tabs.captureVisibleTab(captureWindow, captureOptions, (image) => {
+      if (!chrome.runtime.lastError && image) {
+        sendResponse(image);
+        return;
+      }
+      if (message.format !== "jpeg") {
         sendResponse(null);
         return;
       }
-      sendResponse(image || null);
+      // Some browser/page combinations reject JPEG capture; retry losslessly.
+      chrome.tabs.captureVisibleTab(captureWindow, { format: "png" }, (fallbackImage) => {
+        sendResponse(chrome.runtime.lastError ? null : fallbackImage || null);
+      });
     });
     return true;
   }
 
   if (message.type === "SELECTION_DONE") {
-    if (!sender.tab?.windowId) {
+    if (sender.tab?.windowId === undefined) {
       sendResponse({ ok: false, error: "The active browser tab is unavailable." });
       return false;
     }
@@ -272,6 +281,10 @@ function capturePage() {
   const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
   function detectScroller() {
+    const rootScroller = document.scrollingElement || document.documentElement;
+    const rootCanScroll = rootScroller.scrollHeight > window.innerHeight + 150;
+    if (rootCanScroll) return rootScroller;
+
     const candidates = [];
     const viewportHeight = window.innerHeight;
 
@@ -310,8 +323,8 @@ function capturePage() {
       while (iterations < maxIterations) {
         if (await chrome.runtime.sendMessage({ type: "IS_CANCELLED" })) return;
 
-        await wait(250);
-        const image = await chrome.runtime.sendMessage({ type: "CAPTURE_VIEWPORT" });
+        await wait(350);
+        const image = await chrome.runtime.sendMessage({ type: "CAPTURE_VIEWPORT", format: "jpeg" });
         if (!image) throw new Error("Chrome could not capture this page viewport.");
         images.push(image);
 
