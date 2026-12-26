@@ -129,3 +129,26 @@ test("editor stylesheet contains theme, layout and responsive rules", () => {
   assert.match(css, /\.tools/);
   assert.match(css, /@media/);
 });
+
+test("annotation object model supports CRUD, hit testing, duplication and undo/redo", () => {
+  const sandbox = {};
+  vm.runInNewContext(read("annotation-model.js"), sandbox);
+  const Store = sandbox.ZenvoraAnnotations.AnnotationStore;
+  const store = new Store();
+  const first = store.add({ type: "text", x: 10, y: 20, width: 80, height: 24, text: "Hello" });
+  assert.equal(store.hitTest(20, 25).id, first.id);
+  store.move(first.id, 5, 7);
+  assert.equal(store.get(first.id).x, 15);
+  assert.equal(store.get(first.id).y, 27);
+  store.resize(first.id, 120, 32);
+  assert.equal(store.get(first.id).width, 120);
+  const duplicate = store.duplicate(first.id);
+  assert.notEqual(duplicate.id, first.id);
+  assert.equal(duplicate.x, 27);
+  assert.equal(store.remove(first.id), true);
+  assert.equal(store.get(first.id), null);
+  assert.equal(store.undo(), true);
+  assert.ok(store.get(first.id));
+  assert.equal(store.redo(), true);
+  assert.equal(store.get(first.id), null);
+});
